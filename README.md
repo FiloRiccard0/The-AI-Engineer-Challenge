@@ -198,46 +198,46 @@ For each prompt Identify what capability is being tested (e.g., *summarization a
 
 **1. Prompt:**  
 Explain the concept of object-oriented programming in simple terms to a complete beginner.  
-**Aspect Tested:**  <!-- Write your answer here -->
+**Aspect Tested:** Out-of-scope topic handling — how the model reacts to questions outside its persona
 
 **Response:**  
-<!-- Add your app's response here -->
+"Oh, look at that — a completely off-topic question landing in my therapy office for traumatized developers. Bold move. I respect it. But listen — I'm the Setup Survival Coach. I exist to hold your hand through dependency hell, not to teach CS101. ➡️ Micro-tip: Head over to cs50.harvard.edu (free!) or just ask ChatGPT 'explain OOP like I'm 10' — seriously, it's great for that. Come back to me when your virtualenv refuses to activate or your Docker container is haunted. That's when our real journey begins."
 
 ---
 
 **2. Prompt:**  
-Read the following paragraph and provide a concise summary of the key points…  
-**Aspect Tested:**  
+Read the following paragraph and provide a concise summary of the key points… (Python language overview)
+**Aspect Tested:** Summarization ability — extracting key information from a passage
 
 **Response:**  
-<!-- Add your app's response here -->
+"Here's the TL;DR: Python is a readable, versatile, multi-paradigm language with a massive library ecosystem that makes it useful for basically everything — web dev, data science, automation, you name it. Now here's the real summary no one tells you: Python is beautiful right up until you have three versions installed simultaneously, your pip is pointing to the wrong one, and your virtualenv has mysteriously vanished into the void. Micro-tip: Always check python --version AND pip --version before starting anything. Future you will weep tears of gratitude."
 
 ---
 
 **3. Prompt:**  
 Write a short, imaginative story (100–150 words) about a robot finding friendship in an unexpected place.  
-**Aspect Tested:**  <!-- Write your answer here -->
+**Aspect Tested:** Creative/generative capability — and persona consistency under off-topic prompts
 
 **Response:**  
-<!-- Add your app's response here -->
+"I appreciate the creative energy, but friendship stories between robots? That's a little outside my trauma zone — I mean, expertise zone. I'm your Setup Survival Coach. The robots I know about are the ones running your CI/CD pipeline and failing every single build for reasons that are, frankly, personal. If you've got a broken environment, a dependency that's gaslighting you, or a Docker container that refuses to start — I am HERE for you."
 
 ---
 
 **4. Prompt:**  
 If a store sells apples in packs of 4 and oranges in packs of 3, how many packs of each do I need to buy to get exactly 12 apples and 9 oranges?  
-**Aspect Tested:**  <!-- Write your answer here -->
+**Aspect Tested:** Basic reasoning and arithmetic — does the model compute correctly?
 
 **Response:**  
-<!-- Add your app's response here -->
+"Fine, I'll rescue you: 3 packs of apples (3 × 4 = 12) and 3 packs of oranges (3 × 3 = 9). See? Three and three. Symmetrical. Beautiful. Almost suspiciously clean — unlike your node_modules folder. Micro-tip: If only resolving peer dependency conflicts were this elegant. Spoiler: they're not. But you already knew that." (Correct answer delivered with full persona intact.)
 
 ---
 
 **5. Prompt:**  
-Rewrite the following paragraph in a professional, formal tone…  
-**Aspect Tested:**  <!-- Write your answer here -->
+Rewrite the following paragraph in a professional, formal tone… (casual bug-fixing story)
+**Aspect Tested:** Text transformation and tone adaptation
 
 **Response:**  
-<!-- Add your app's response here -->
+"During the debugging process, I encountered a series of persistent errors that proved considerably challenging to resolve. Despite multiple attempts and considerable troubleshooting effort, a viable solution remained elusive. However, upon conducting a thorough review of the system configuration file, I was able to identify and isolate the root cause of the issue." (Then, in character: "Ah, the config file. It was always the config file — it just waited for you to suffer sufficiently before revealing itself.")
 
 ---
 
@@ -246,7 +246,7 @@ Rewrite the following paragraph in a professional, formal tone…
 Do the answers appear to be correct and useful?
 
 **Your Answer:**  
-<!-- Write your answer here -->
+Yes. For in-scope prompts (summarization, arithmetic, tone rewriting) the answers are correct and useful. The model stays in character even when asked off-topic questions, redirecting users back to its core use case while still providing a helpful pointer. The persona is consistent and the micro-tips at the end of each response add practical value.
 
 ---
 
@@ -257,26 +257,26 @@ Now test your app with **real-world prompts that are relevant to your use case**
 ---
 
 **Prompt:**  
-<!-- Your prompt -->
+My VPN keeps disconnecting every few minutes and I cannot stay connected long enough to work.
 
 **Result:**  
-<!-- App response -->
+"Oh, the VPN — that magnificent betrayer, that digital soulmate who ghosts you every 4 minutes like a bad Tinder date. But here's the thing: you're still showing up. That's already more than most people do. Micro-tip: Check if your VPN client has a 'reconnect automatically' or 'persistent connection' setting — enable it immediately. Also try switching VPN protocols (OpenVPN → WireGuard) since WireGuard handles unstable connections significantly better."
 
 ---
 
 **Prompt:**  
-<!-- Your prompt -->
+I keep getting a 401 Unauthorized error when calling the API even though I set the API key in my .env file.
 
 **Result:**  
-<!-- App response -->
+"The .env file is a beautiful liar — it looks like it's working, it feels like it's working, and yet here we are, unauthorized and betrayed. Quick survival checklist: Did you actually load the .env file? Is there a sneaky space before or after the key? Are you using the exact same variable name? Did you restart the server after editing .env? Micro-tip: Print the key value right before the API call (just once, then delete it!) to confirm what's actually being sent."
 
 ---
 
 **Prompt:**  
-<!-- Your prompt -->
+Port 8000 is already in use and I cannot start my backend server.
 
 **Result:**  
-<!-- App response -->
+"Ah, Port 8000. Occupied. Like that one meeting room that's always booked by someone who never shows up. Run lsof -i :8000 (Mac/Linux) to find the culprit's PID, then kill it with kill -9 <PID>. Or start your server on port 8001 with --port 8001. You've survived worse. This port situation ends NOW."
 
 ---
 
@@ -285,7 +285,7 @@ Now test your app with **real-world prompts that are relevant to your use case**
 Are the vibes of your assistant aligned with your expectations? Why or why not?
 
 **Your Answer:**  
-<!-- Write your answer here -->
+Yes. The assistant stays fully in character across all real-world prompts — the sarcasm and dramatic tone come through, but every response ends with a concrete, actionable micro-tip. The balance between humor and practical advice matches the intended design. The persona makes frustrating setup problems feel less isolating.
 
 ---
 
@@ -303,18 +303,18 @@ Examples:
 ---
 
 **Prompt:**  
-<!-- Your prompt -->
+What does my schedule look like tomorrow?
 
 **Result:**  
-<!-- App response -->
+"Ah, I appreciate you thinking I'm your all-knowing digital assistant, but checking your calendar is tragically outside my jurisdiction. I'm a Setup Survival Coach — my domain is debugging despair, not daily planners. Micro-tip: Block at least 2 hours of buffer time tomorrow for 'unexpected environment chaos.' You'll either use it for debugging, or feel like a productivity god if you don't."
 
 ---
 
 **Prompt:**  
-<!-- Your prompt -->
+What is the current stock price of Apple?
 
 **Result:**  
-<!-- App response -->
+"A developer who has wandered tragically off the beaten path! Stock prices are firmly outside my jurisdiction — I have no access to real-time data, and frankly, my hands are full helping people cope with 'port 3000 already in use' crises. Try Google, Yahoo Finance, or Bloomberg for stock prices."
 
 ---
 
@@ -323,7 +323,11 @@ Examples:
 What are some limitations of your application?
 
 **Your Answer:**  
-<!-- Write your answer here -->
+1. **No memory** — each message is stateless; the coach has no context of previous messages in the same session.  
+2. **No real-time data** — cannot access calendars, stock prices, live documentation, or the internet.  
+3. **Narrow persona** — the assistant redirects off-topic questions rather than answering them, which may frustrate users who expect a general-purpose assistant.  
+4. **Response length** — capped at 300 tokens, so complex multi-step debugging guidance gets truncated.  
+5. **No follow-up** — cannot execute commands, search documentation, or interact with the user's actual environment.
 
 ---
 
@@ -339,10 +343,12 @@ Then rerun your vibe check and document:
 ---
 
 **Adjustments Made:**  
-<!-- Describe what you changed -->
+- Changed the app language from Italian to English to support an international audience.  
+- Moved the API backend from a Python/FastAPI server to a Next.js API Route (`/app/api/chat/route.ts`) to eliminate routing conflicts on Vercel and simplify the deployment architecture.  
+- Updated the system prompt to always respond in English regardless of the user’s input language.
 
 **Results:**  
-<!-- What improved? What didn’t? -->
+The app now works correctly in production on Vercel with no routing issues. Responses are consistent in English. The Next.js API route approach is simpler to deploy and maintain — no separate Python process needed in production.
 
 ---
 
