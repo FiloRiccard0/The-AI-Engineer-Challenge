@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Equira — AI Investment Research</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #080c14;
+      --surface: #0f1623;
+      --border: #1e2d45;
+      --blue: #3b82f6;
+      --blue-light: #60a5fa;
+      --emerald: #34d399;
+      --amber: #fbbf24;
+      --red: #f87171;
+      --purple: #a78bfa;
+      --text: #f1f5f9;
+      --muted: #64748b;
+      --muted-light: #94a3b8;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      height: 100vh;
+      overflow: hidden;
+      user-select: none;
+    }
+
+    /* ── Slides ── */
+    .deck { width: 100%; height: 100vh; position: relative; }
+
+    .slide {
+      position: absolute; inset: 0;
+      display: flex; flex-direction: column; justify-content: center; align-items: center;
+      padding: 5vw;
+      opacity: 0; pointer-events: none;
+      transform: translateY(24px);
+      transition: opacity .4s ease, transform .4s ease;
+    }
+    .slide.active {
+      opacity: 1; pointer-events: all;
+      transform: translateY(0);
+    }
+
+    /* ── Navigation ── */
+    .nav {
+      position: fixed; bottom: 2rem; left: 50%; transform: translateX(-50%);
+      display: flex; align-items: center; gap: 1rem;
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 9999px; padding: .5rem 1.25rem;
+      z-index: 100;
+    }
+    .nav button {
+      background: none; border: none; color: var(--muted-light);
+      cursor: pointer; font-size: .9rem; padding: .25rem .5rem;
+      border-radius: .5rem; transition: color .2s, background .2s;
+    }
+    .nav button:hover { color: var(--text); background: var(--border); }
+    .nav button:disabled { opacity: .3; cursor: default; }
+    .nav .counter { color: var(--muted); font-size: .8rem; min-width: 3rem; text-align: center; }
+    .dots { display: flex; gap: .4rem; }
+    .dot {
+      width: 6px; height: 6px; border-radius: 50%;
+      background: var(--border); cursor: pointer; transition: background .2s, transform .2s;
+    }
+    .dot.active { background: var(--blue); transform: scale(1.4); }
+
+    /* ── Typography ── */
+    .tag {
+      display: inline-flex; align-items: center; gap: .4rem;
+      background: rgba(59,130,246,.1); border: 1px solid rgba(59,130,246,.25);
+      color: var(--blue-light); border-radius: 9999px;
+      padding: .25rem 1rem; font-size: .75rem; letter-spacing: .1em; text-transform: uppercase;
+      margin-bottom: 1.5rem;
+    }
+    h1 { font-size: clamp(2.5rem, 6vw, 4.5rem); font-weight: 800; letter-spacing: -.03em; line-height: 1.05; }
+    h2 { font-size: clamp(1.6rem, 4vw, 2.8rem); font-weight: 700; letter-spacing: -.02em; line-height: 1.1; }
+    h3 { font-size: 1rem; font-weight: 600; text-transform: uppercase; letter-spacing: .1em; }
+    p { color: var(--muted-light); line-height: 1.7; font-size: clamp(.9rem, 1.5vw, 1.05rem); }
+    .accent { color: var(--blue-light); }
+    .em { color: var(--text); font-weight: 600; }
+
+    /* ── Layout helpers ── */
+    .center { text-align: center; }
+    .max-w { max-width: 860px; width: 100%; }
+    .max-w-lg { max-width: 680px; width: 100%; }
+    .mt-xs { margin-top: .5rem; }
+    .mt-sm { margin-top: 1rem; }
+    .mt-md { margin-top: 2rem; }
+    .mt-lg { margin-top: 3rem; }
+
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem; width: 100%; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.25rem; width: 100%; }
+
+    /* ── Cards ── */
+    .card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 1.25rem; padding: 1.75rem;
+    }
+    .card-sm { padding: 1.25rem; border-radius: 1rem; }
+    .card p { font-size: .9rem; margin-top: .5rem; }
+
+    /* ── Step ── */
+    .step-badge {
+      width: 2.25rem; height: 2.25rem; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: .85rem; font-weight: 700; flex-shrink: 0;
+    }
+    .step { display: flex; gap: 1.25rem; align-items: flex-start; }
+    .step + .step { margin-top: 1.5rem; }
+    .step-text h3 { font-size: .95rem; text-transform: none; letter-spacing: 0; color: var(--text); }
+    .step-text p { margin-top: .25rem; font-size: .875rem; }
+
+    /* ── Verdict ── */
+    .verdict-buy  { background: rgba(52,211,153,.15); border: 1px solid rgba(52,211,153,.3); color: #34d399; }
+    .verdict-hold { background: rgba(251,191,36,.15);  border: 1px solid rgba(251,191,36,.3);  color: #fbbf24; }
+    .verdict-sell { background: rgba(248,113,113,.15); border: 1px solid rgba(248,113,113,.3); color: #f87171; }
+
+    .pill {
+      display: inline-block; padding: .25rem .75rem;
+      border-radius: 9999px; font-size: .75rem; font-weight: 600;
+    }
+
+    /* ── List ── */
+    .check-list { list-style: none; }
+    .check-list li { display: flex; gap: .75rem; align-items: flex-start; margin-top: .75rem; font-size: .9rem; color: var(--muted-light); }
+    .check-list li::before { content: "+"; color: var(--emerald); flex-shrink: 0; font-weight: 700; }
+    .risk-list li::before { content: "−"; color: var(--red); }
+
+    /* ── Code / mono ── */
+    .mono { font-family: "SF Mono", "Fira Code", monospace; font-size: .8rem;
+            background: var(--border); border-radius: .375rem; padding: .15rem .4rem; color: var(--blue-light); }
+
+    /* ── Tech stack pill ── */
+    .tech-pill {
+      display: inline-flex; align-items: center; gap: .4rem;
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: .75rem; padding: .6rem 1rem; font-size: .85rem; color: var(--muted-light);
+    }
+    .tech-pill span { font-size: 1.1rem; }
+
+    /* ── Gradient headline ── */
+    .grad {
+      background: linear-gradient(135deg, #f1f5f9 30%, #60a5fa 100%);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+    }
+
+    /* ── Divider ── */
+    hr { border: none; border-top: 1px solid var(--border); margin: 1.5rem 0; }
+
+    /* ── Highlight bar ── */
+    .stat { text-align: center; }
+    .stat .num { font-size: clamp(2rem, 4vw, 3rem); font-weight: 800; color: var(--blue-light); line-height: 1; }
+    .stat .label { font-size: .8rem; color: var(--muted); margin-top: .25rem; text-transform: uppercase; letter-spacing: .05em; }
+
+    /* ── Keyboard hint ── */
+    .kbd-hint {
+      position: fixed; top: 1.5rem; right: 2rem;
+      color: var(--muted); font-size: .72rem; letter-spacing: .05em;
+    }
+  </style>
+</head>
+<body>
+
+<div class="kbd-hint">← → or click dots to navigate</div>
+
+<div class="deck" id="deck">
+
+  <!-- ────────────────────────────────────────── SLIDE 1: Title -->
+  <section class="slide center active">
+    <div class="max-w-lg">
+      <div class="tag">AI Investment Research</div>
+      <h1 class="grad">Equira</h1>
+      <p class="mt-sm" style="font-size:1.1rem;">
+        Enter a company name.<br>Get a full investment report in seconds.
+      </p>
+      <div class="mt-lg" style="display:flex;gap:1rem;justify-content:center;flex-wrap:wrap;">
+        <div class="stat"><div class="num">3</div><div class="label">steps</div></div>
+        <div class="stat"><div class="num">&lt;15s</div><div class="label">per report</div></div>
+        <div class="stat"><div class="num">8</div><div class="label">report sections</div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ────────────────────────────────────────── SLIDE 2: Problem -->
+  <section class="slide">
+    <div class="max-w">
+      <div class="tag">The Problem</div>
+      <h2>Investment research is <span class="accent">slow and fragmented</span></h2>
+      <div class="grid-2 mt-md">
+        <div class="card">
+          <h3 style="color:var(--red)">Without Equira</h3>
+          <ul class="check-list risk-list mt-sm">
+            <li>Hours scouring earnings calls, 10-Ks, and analyst PDFs</li>
+            <li>Information scattered across Bloomberg, Yahoo Finance, news sites</li>
+            <li>No clear, structured verdict — just raw data to interpret</li>
+            <li>Requires financial expertise to synthesize meaningfully</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3 style="color:var(--emerald)">With Equira</h3>
+          <ul class="check-list mt-sm">
+            <li>Type a company name, get a full report in under 15 seconds</li>
+            <li>Strengths, risks, financials, and market position in one view</li>
+            <li>Clear BUY / HOLD / SELL verdict with AI-generated reasoning</li>
+            <li>Works for any company — public, private, large-cap or startup</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ────────────────────────────────────────── SLIDE 3: What it is -->
+  <section class="slide center">
+    <div class="max-w-lg">
+      <div class="tag">What is Equira?</div>
+      <h2>An AI analyst that works<br><span class="accent">at the speed of a search</span></h2>
+      <p class="mt-sm">
+        Equira combines a <span class="em">Next.js frontend</span> with a <span class="em">Claude-powered API</span> to
+        retrieve, synthesize, and structure investment intelligence about any company —
+        in the time it takes to pour a coffee.
+      </p>
+      <div class="card mt-md" style="text-align:left;">
+        <p style="color:var(--muted-light); font-size:.9rem; line-height:1.8;">
+          It's designed for <span class="em">investors, analysts, and business professionals</span> who need
+          a fast, structured first-pass on a company without digging through hundreds of pages of filings.
+          The output is a full analyst-style report, not a chatbot answer.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ────────────────────────────────────────── SLIDE 4: How it works -->
+  <section class="slide">
+    <div class="max-w-lg">
+      <div class="tag">How it works</div>
+      <h2>Three steps to a <span class="accent">full report</span></h2>
+      <div class="mt-md">
+        <div class="step">
+          <div class="step-badge" style="background:rgba(59,130,246,.2);color:var(--blue-light);">1</div>
+          <div class="step-text">
+            <h3>Enter a company name</h3>
+            <p>Type any company — no ticker needed. Equira accepts natural language: "Apple", "Ferrari", "OpenAI", or any private company.</p>
+          </div>
+        </div>
+        <div class="step">
+          <div class="step-badge" style="background:rgba(167,139,250,.2);color:var(--purple);">2</div>
+          <div class="step-text">
+            <h3>Claude researches & analyzes</h3>
+            <p>The request is sent to Claude, Anthropic's frontier AI. It synthesizes publicly available knowledge — financials, market position, competitive landscape, recent news — and structures it into a JSON report.</p>
+          </div>
+        </div>
+        <div class="step">
+          <div class="step-badge" style="background:rgba(52,211,153,.2);color:var(--emerald);">3</div>
+          <div class="step-text">
+            <h3>Read, act, or download</h3>
+            <p>The report renders instantly in the UI. You can read every section in-app or download it as a formatted Markdown file for sharing or archiving.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ────────────────────────────────────────── SLIDE 5: Report sections -->
+  <section class="slide">
+    <div class="max-w">
+      <div class="tag">What you get</div>
+      <h2>8 sections in every report</h2>
+      <div class="grid-3 mt-md">
+        <div class="card card-sm">
+          <h3 style="color:var(--blue-light)">Overview</h3>
+          <p>What the company does, its sector, and founding year.</p>
+        </div>
+        <div class="card card-sm">
+          <h3 style="color:var(--emerald)">Strengths</h3>
+          <p>4 key competitive advantages and moats.</p>
+        </div>
+        <div class="card card-sm">
+          <h3 style="color:var(--red)">Risks</h3>
+          <p>4 material risks and concerns for investors.</p>
+        </div>
+        <div class="card card-sm">
+          <h3 style="color:var(--blue-light)">Financials</h3>
+          <p>Revenue, margins, growth trends and key metrics.</p>
+        </div>
+        <div class="card card-sm">
+          <h3 style="color:var(--purple)">Market Position</h3>
+          <p>Competitive standing, market share, and differentiation.</p>
+        </div>
+        <div class="card card-sm">
+          <h3 style="color:var(--amber)">Recent Developments</h3>
+          <p>Latest news, product launches, and strategic moves.</p>
+        </div>
+        <div class="card card-sm" style="grid-column: span 2;">
+          <h3 style="color:var(--emerald)">Investment Verdict</h3>
+          <p>A clear <span class="pill verdict-buy">BUY</span> &nbsp;<span class="pill verdict-hold">HOLD</span> &nbsp;or <span class="pill verdict-sell">SELL</span> with AI-generated reasoning and an analyst consensus price target.</p>
+        </div>
+        <div class="card card-sm">
+          <h3 style="color:var(--muted-light)">Confidence Level</h3>
+          <p>HIGH / MEDIUM / LOW based on data availability.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ────────────────────────────────────────── SLIDE 6: Example -->
+  <section class="slide">
+    <div class="max-w">
+      <div class="tag">Live example</div>
+      <h2>NVIDIA — <span class="accent">as analyzed by Equira</span></h2>
+      <div class="grid-2 mt-md" style="align-items:start;">
+        <div style="display:flex;flex-direction:column;gap:1rem;">
+          <div class="card card-sm">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <div>
+                <p style="color:var(--text);font-weight:700;font-size:1rem;">NVIDIA Corporation</p>
+                <span class="mono">NVDA</span>
+                <span style="color:var(--muted);font-size:.8rem;margin-left:.5rem;">Semiconductors · Est. 1993</span>
+              </div>
+              <div class="pill verdict-buy" style="font-size:.9rem;padding:.4rem 1rem;">BUY</div>
+            </div>
+          </div>
+          <div class="card card-sm">
+            <h3 style="color:var(--emerald)">Top Strengths</h3>
+            <ul class="check-list mt-xs">
+              <li>Near-monopoly on AI training hardware via CUDA ecosystem</li>
+              <li>Data center revenue grew from $15B to $47B in one year</li>
+            </ul>
+          </div>
+          <div class="card card-sm">
+            <h3 style="color:var(--red)">Key Risks</h3>
+            <ul class="check-list risk-list mt-xs">
+              <li>Trades at 35-40× forward earnings — high bar to clear</li>
+              <li>US export controls on AI chips costing billions in revenue</li>
+            </ul>
+          </div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:1rem;">
+          <div class="card card-sm verdict-buy">
+            <h3>Investment Reasoning</h3>
+            <p style="color:inherit;opacity:.9;margin-top:.5rem;font-size:.85rem;line-height:1.6;">
+              NVIDIA sits at the epicenter of the AI infrastructure buildout. With an unrivaled hardware-software
+              moat and a management team with a proven ability to stay ahead, its growth runway
+              extends well beyond current analyst estimates. Premium valuation is warranted for a 3+ year horizon.
+            </p>
+          </div>
+          <div class="card card-sm" style="display:flex;justify-content:space-between;align-items:center;">
+            <div>
+              <p style="font-size:.8rem;color:var(--muted);">Price Target (12m)</p>
+              <p style="font-weight:700;color:var(--text);">$1,400 – $1,600</p>
+            </div>
+            <div style="text-align:right;">
+              <p style="font-size:.8rem;color:var(--muted);">Confidence</p>
+              <p style="font-weight:700;color:var(--emerald);">HIGH</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ────────────────────────────────────────── SLIDE 7: Tech stack -->
+  <section class="slide center">
+    <div class="max-w-lg">
+      <div class="tag">Tech Stack</div>
+      <h2>Built to be <span class="accent">fast and deployable</span></h2>
+      <p class="mt-sm">A fully serverless architecture — zero infrastructure to manage.</p>
+      <div class="mt-md" style="display:flex;flex-wrap:wrap;gap:.75rem;justify-content:center;">
+        <div class="tech-pill"><span>▲</span> Next.js 16</div>
+        <div class="tech-pill"><span>⚛</span> React 19</div>
+        <div class="tech-pill"><span>🎨</span> Tailwind CSS 4</div>
+        <div class="tech-pill"><span>🤖</span> Claude (Anthropic)</div>
+        <div class="tech-pill"><span>☁</span> Vercel (Edge)</div>
+        <div class="tech-pill"><span>📝</span> TypeScript</div>
+      </div>
+      <div class="card mt-md" style="text-align:left;">
+        <p style="font-size:.875rem;line-height:1.8;">
+          The frontend and API routes live in a single <span class="mono">Next.js</span> project.
+          When a user submits a company name, a serverless API route calls the
+          <span class="mono">Claude</span> API, which returns a structured JSON report.
+          The whole stack deploys to <span class="em">Vercel in one command</span> — no backend server, no database.
+          Optionally, adding a <span class="mono">TAVILY_API_KEY</span> env var enables real-time web search
+          to enrich the report with live data.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ────────────────────────────────────────── SLIDE 8: CTA -->
+  <section class="slide center">
+    <div class="max-w-lg">
+      <div class="tag">Try it now</div>
+      <h1 class="grad">Ready to analyze<br>any company?</h1>
+      <p class="mt-sm">Equira is live on Vercel. No sign-up required.</p>
+      <div class="mt-lg" style="display:flex;flex-direction:column;gap:.75rem;align-items:center;">
+        <a href="https://setup-survival-coach.vercel.app" target="_blank"
+           style="display:inline-block;background:#3b82f6;color:#fff;border-radius:.75rem;
+                  padding:.875rem 2.5rem;font-weight:600;font-size:.95rem;text-decoration:none;
+                  transition:background .2s;"
+           onmouseover="this.style.background='#2563eb'"
+           onmouseout="this.style.background='#3b82f6'">
+          Open Equira →
+        </a>
+        <p style="font-size:.75rem;color:var(--muted);">
+          Powered by Claude · Built with Next.js · Deployed on Vercel
+        </p>
+      </div>
+    </div>
+  </section>
+
+</div><!-- /deck -->
+
+<!-- ── Navigation bar ── -->
+<div class="nav" id="nav">
+  <button id="prev" onclick="go(-1)" disabled>&#8592;</button>
+  <div class="dots" id="dots"></div>
+  <span class="counter" id="counter"></span>
+  <button id="next" onclick="go(1)">&#8594;</button>
+</div>
+
+<script>
+  const slides = document.querySelectorAll('.slide');
+  const dotsEl = document.getElementById('dots');
+  const counterEl = document.getElementById('counter');
+  let current = 0;
+
+  // Build dots
+  slides.forEach((_, i) => {
+    const d = document.createElement('div');
+    d.className = 'dot' + (i === 0 ? ' active' : '');
+    d.onclick = () => goTo(i);
+    dotsEl.appendChild(d);
+  });
+
+  function render() {
+    slides.forEach((s, i) => s.classList.toggle('active', i === current));
+    document.querySelectorAll('.dot').forEach((d, i) => d.classList.toggle('active', i === current));
+    counterEl.textContent = `${current + 1} / ${slides.length}`;
+    document.getElementById('prev').disabled = current === 0;
+    document.getElementById('next').disabled = current === slides.length - 1;
+  }
+
+  function go(dir) { goTo(current + dir); }
+  function goTo(i) {
+    if (i < 0 || i >= slides.length) return;
+    current = i;
+    render();
+  }
+
+  document.addEventListener('keydown', e => {
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') go(1);
+    if (e.key === 'ArrowLeft'  || e.key === 'ArrowUp')   go(-1);
+  });
+
+  render();
+</script>
+</body>
+</html>

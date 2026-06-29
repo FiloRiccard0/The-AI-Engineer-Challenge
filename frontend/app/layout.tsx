@@ -13,7 +13,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Company Analyst — AI Investment Research",
+  title: "Equira — AI Investment Research",
   description: "Enter a company name and get an AI-powered investment analysis report",
 };
 
