@@ -1,0 +1,654 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>The AI Engineer Challenge — Infrastructure</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  background: #0d1117; color: #e6edf3; min-height: 100vh;
+  display: flex; flex-direction: column;
+}
+
+/* ── Header ── */
+.top-bar {
+  background: #161b22; border-bottom: 1px solid #30363d;
+  padding: 12px 24px; display: flex; align-items: center; gap: 12px;
+  position: sticky; top: 0; z-index: 100;
+}
+.top-bar h1 { font-size: 15px; font-weight: 600; color: #e6edf3; }
+.top-bar .subtitle { font-size: 11px; color: #8b949e; }
+.badge-env {
+  margin-left: auto; display: flex; gap: 8px;
+}
+.badge {
+  font-size: 10px; font-weight: 600; padding: 3px 9px; border-radius: 12px;
+  border: 1px solid; letter-spacing: 0.3px;
+}
+.badge-vercel { color: #e6edf3; border-color: #444c56; background: #21262d; }
+.badge-stateless { color: #3fb950; border-color: #238636; background: #0d1117; }
+
+/* ── Main layout ── */
+.main {
+  flex: 1; display: flex; gap: 0; overflow: hidden;
+}
+
+/* ── Diagram area ── */
+.diagram-wrap {
+  flex: 1; overflow: auto; padding: 36px 40px 40px;
+  position: relative;
+}
+.canvas {
+  position: relative; width: 1100px; height: 600px; margin: 0 auto;
+}
+#svg-overlay {
+  position: absolute; top: 0; left: 0;
+  width: 100%; height: 100%;
+  pointer-events: none; overflow: visible;
+}
+
+/* ── Component boxes ── */
+.box {
+  position: absolute; border-radius: 10px;
+  border: 1.5px solid; cursor: pointer;
+  transition: box-shadow 0.18s, transform 0.18s;
+  user-select: none;
+}
+.box:hover { transform: translateY(-2px); }
+.box.active { box-shadow: 0 0 0 2px #f0883e, 0 8px 24px rgba(0,0,0,0.5) !important; }
+
+.box-label {
+  font-size: 11px; font-weight: 700; letter-spacing: 0.4px;
+  padding: 8px 12px 4px; display: flex; align-items: center; gap: 6px;
+}
+.box-sublabel {
+  font-size: 10px; font-weight: 400; opacity: 0.75;
+  padding: 0 12px 8px;
+}
+.box-tech {
+  font-size: 9px; font-weight: 600; letter-spacing: 0.5px;
+  padding: 3px 8px; border-radius: 0 0 8px 8px;
+  text-transform: uppercase; opacity: 0.8;
+}
+.box-icon { font-size: 14px; }
+
+/* ── Container boxes (platform, group) ── */
+.container {
+  position: absolute; border-radius: 12px; border: 1.5px dashed;
+  pointer-events: none;
+}
+.container-label {
+  position: absolute; top: -10px; left: 14px;
+  font-size: 9px; font-weight: 700; letter-spacing: 0.8px;
+  text-transform: uppercase; padding: 1px 8px; border-radius: 4px;
+}
+
+/* ── Component colors ── */
+.c-browser  { background: #1c2128; border-color: #444c56; color: #8b949e; }
+.c-browser .box-tech { background: #21262d; }
+
+.c-nextjs   { background: #1a1f2e; border-color: #388bfd; color: #79c0ff; }
+.c-nextjs .box-tech { background: #1a1f2e; border-top: 1px solid #388bfd; color: #388bfd; }
+
+.c-route    { background: #1a1f2e; border-color: #388bfd; color: #79c0ff; }
+.c-route .box-tech { background: #1a1f2e; border-top: 1px solid #388bfd; color: #388bfd; }
+
+.c-fastapi  { background: #0d2818; border-color: #2ea043; color: #3fb950; }
+.c-fastapi .box-tech { background: #0d2818; border-top: 1px solid #2ea043; color: #2ea043; }
+
+.c-anthropic { background: #1f1409; border-color: #d29922; color: #e3b341; }
+.c-anthropic .box-tech { background: #1f1409; border-top: 1px solid #d29922; color: #d29922; }
+
+.cont-vercel { border-color: #444c56; background: rgba(255,255,255,0.02); }
+.cont-vercel .container-label { background: #21262d; color: #8b949e; border: 1px solid #30363d; }
+
+.cont-nextjs-group { border-color: #1f3a6e; background: rgba(56,139,253,0.04); }
+.cont-nextjs-group .container-label { background: #1a1f2e; color: #58a6ff; border: 1px solid #1f3a6e; }
+
+/* ── Legend ── */
+.legend {
+  background: #161b22; border-top: 1px solid #30363d;
+  padding: 10px 40px; display: flex; gap: 24px; align-items: center;
+  flex-wrap: wrap;
+}
+.legend-item { display: flex; align-items: center; gap: 6px; font-size: 10px; color: #8b949e; }
+.leg-line { width: 28px; height: 2px; border-radius: 1px; }
+.leg-dashed { height: 0; border-top: 2px dashed; width: 28px; }
+
+/* ── Detail panel ── */
+.detail-panel {
+  width: 300px; min-width: 300px;
+  background: #161b22; border-left: 1px solid #30363d;
+  display: flex; flex-direction: column;
+  transition: width 0.2s;
+}
+.detail-panel.collapsed { width: 0; min-width: 0; overflow: hidden; }
+.panel-header {
+  padding: 14px 16px 10px;
+  border-bottom: 1px solid #30363d;
+  display: flex; justify-content: space-between; align-items: flex-start;
+}
+.panel-header h2 { font-size: 13px; font-weight: 600; color: #e6edf3; }
+.panel-header .ph-sub { font-size: 10px; color: #8b949e; margin-top: 2px; }
+.panel-close {
+  background: #21262d; border: 1px solid #30363d;
+  color: #8b949e; border-radius: 4px; cursor: pointer;
+  width: 24px; height: 24px; font-size: 14px; line-height: 1;
+  display: flex; align-items: center; justify-content: center;
+  flex-shrink: 0;
+}
+.panel-close:hover { background: #30363d; color: #e6edf3; }
+.panel-body { flex: 1; overflow-y: auto; padding: 12px 16px; }
+.panel-empty {
+  color: #8b949e; font-size: 12px; text-align: center;
+  padding: 40px 16px; line-height: 1.6;
+}
+.prop-group { margin-bottom: 16px; }
+.prop-title {
+  font-size: 9px; font-weight: 700; text-transform: uppercase;
+  letter-spacing: 0.8px; color: #6e7681; margin-bottom: 6px;
+  padding-bottom: 4px; border-bottom: 1px solid #21262d;
+}
+.prop-row { display: flex; justify-content: space-between; margin-bottom: 5px; align-items: flex-start; gap: 8px; }
+.prop-key { font-size: 11px; color: #8b949e; flex-shrink: 0; }
+.prop-val {
+  font-size: 11px; color: #e6edf3; font-family: "SF Mono", Consolas, monospace;
+  text-align: right; word-break: break-all;
+}
+.prop-val.green { color: #3fb950; }
+.prop-val.blue  { color: #79c0ff; }
+.prop-val.amber { color: #e3b341; }
+.conn-item {
+  background: #21262d; border-radius: 6px; padding: 7px 10px; margin-bottom: 6px;
+  font-size: 10px; border-left: 3px solid;
+}
+.conn-item .ci-arrow { color: #6e7681; font-size: 9px; }
+.conn-item .ci-desc  { color: #8b949e; margin-top: 3px; line-height: 1.4; }
+
+/* ── Tooltip ── */
+#tooltip {
+  position: fixed; background: rgba(13,17,23,0.97); color: #e6edf3;
+  padding: 8px 11px; border-radius: 6px; font-size: 10px; line-height: 1.5;
+  pointer-events: none; z-index: 500; max-width: 280px;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.5); border: 1px solid #30363d;
+  display: none;
+}
+#tooltip.visible { display: block; }
+#tooltip .tt-op {
+  display: inline-block; font-size: 9px; font-weight: 700;
+  padding: 1px 6px; border-radius: 3px; margin-bottom: 4px; color: #0d1117;
+}
+</style>
+</head>
+<body>
+
+<div class="top-bar">
+  <div>
+    <h1>🛠️ The AI Engineer Challenge</h1>
+    <div class="subtitle">Architecture overview — Setup Survival Coach</div>
+  </div>
+  <div class="badge-env">
+    <span class="badge badge-vercel">▲ Vercel</span>
+    <span class="badge badge-stateless">● Stateless</span>
+  </div>
+</div>
+
+<div class="main">
+
+  <div class="diagram-wrap">
+    <div class="canvas" id="canvas">
+      <svg id="svg-overlay"></svg>
+
+      <!-- Vercel platform container -->
+      <div class="container cont-vercel" id="cont-vercel"
+           style="left:220px;top:30px;width:670px;height:530px;">
+        <span class="container-label">▲ Vercel Serverless Platform</span>
+      </div>
+
+      <!-- Next.js sub-group -->
+      <div class="container cont-nextjs-group" id="cont-nextjs"
+           style="left:240px;top:65px;width:420px;height:220px;">
+        <span class="container-label">Next.js App</span>
+      </div>
+
+      <!-- Browser -->
+      <div class="box c-browser" id="box-browser"
+           style="left:20px;top:220px;width:160px;"
+           onclick="selectBox('browser')">
+        <div class="box-label"><span class="box-icon">🌐</span> Browser</div>
+        <div class="box-sublabel">User / Client</div>
+        <div class="box-tech">HTTP</div>
+      </div>
+
+      <!-- page.tsx -->
+      <div class="box c-nextjs" id="box-page"
+           style="left:260px;top:100px;width:170px;"
+           onclick="selectBox('page')">
+        <div class="box-label"><span class="box-icon">💬</span> Chat UI</div>
+        <div class="box-sublabel">app/page.tsx</div>
+        <div class="box-tech">React · Client Component</div>
+      </div>
+
+      <!-- Next.js API Route -->
+      <div class="box c-route" id="box-route"
+           style="left:460px;top:100px;width:180px;"
+           onclick="selectBox('route')">
+        <div class="box-label"><span class="box-icon">⚡</span> API Route</div>
+        <div class="box-sublabel">app/api/chat/route.ts</div>
+        <div class="box-tech">Next.js · Edge/Node.js</div>
+      </div>
+
+      <!-- FastAPI -->
+      <div class="box c-fastapi" id="box-fastapi"
+           style="left:260px;top:370px;width:340px;"
+           onclick="selectBox('fastapi')">
+        <div class="box-label"><span class="box-icon">🐍</span> FastAPI Backend</div>
+        <div class="box-sublabel">api/index.py — POST /api/chat · GET /</div>
+        <div class="box-tech">Python · Serverless Function</div>
+      </div>
+
+      <!-- Anthropic API -->
+      <div class="box c-anthropic" id="box-anthropic"
+           style="left:930px;top:220px;width:170px;"
+           onclick="selectBox('anthropic')">
+        <div class="box-label"><span class="box-icon">🤖</span> Claude API</div>
+        <div class="box-sublabel">Anthropic</div>
+        <div class="box-tech">claude-sonnet-4-6</div>
+      </div>
+
+    </div><!-- /canvas -->
+  </div><!-- /diagram-wrap -->
+
+  <!-- Detail panel -->
+  <div class="detail-panel collapsed" id="detail-panel">
+    <div class="panel-header">
+      <div>
+        <h2 id="panel-title">—</h2>
+        <div class="ph-sub" id="panel-subtitle"></div>
+      </div>
+      <button class="panel-close" onclick="closePanel()">✕</button>
+    </div>
+    <div class="panel-body" id="panel-body">
+      <div class="panel-empty">Clicca su un componente<br>per vederne i dettagli</div>
+    </div>
+  </div>
+
+</div><!-- /main -->
+
+<div class="legend">
+  <span style="font-size:10px;font-weight:700;color:#6e7681;text-transform:uppercase;letter-spacing:0.5px">Legenda</span>
+  <div class="legend-item"><div class="leg-line" style="background:#388bfd"></div> HTTP Request (Browser → App)</div>
+  <div class="legend-item"><div class="leg-line" style="background:#8b949e"></div> Internal Call (fetch)</div>
+  <div class="legend-item"><div class="leg-line" style="background:#e3b341"></div> API Call → Anthropic</div>
+  <div class="legend-item"><div class="leg-dashed" style="border-color:#3fb950"></div> Alternative path (FastAPI)</div>
+</div>
+
+<div id="tooltip"></div>
+
+<script>
+// ── Component data ────────────────────────────────────────────────
+const COMPONENTS = {
+  browser: {
+    title: 'Browser / Client',
+    subtitle: 'Utente finale',
+    color: '#8b949e',
+    props: [
+      { group: 'Identità', rows: [
+        { k: 'Tipo',       v: 'Web browser' },
+        { k: 'Protocollo', v: 'HTTPS' },
+        { k: 'Auth',       v: 'nessuna', cls: 'amber' }
+      ]},
+      { group: 'Interazioni', rows: [
+        { k: 'GET /', v: 'carica la Chat UI' },
+        { k: 'POST /api/chat', v: 'invia messaggio' }
+      ]}
+    ],
+    connections: [
+      { dir: '→', to: 'Next.js (page.tsx)', label: 'GET /', color: '#388bfd', desc: 'Carica la single-page app React' },
+      { dir: '→', to: 'Next.js API Route',   label: 'POST /api/chat', color: '#388bfd', desc: 'Invia il messaggio utente via fetch; il body è {message: string}' }
+    ]
+  },
+  page: {
+    title: 'Chat UI',
+    subtitle: 'app/page.tsx',
+    color: '#388bfd',
+    props: [
+      { group: 'File', rows: [
+        { k: 'Path',       v: 'frontend/app/page.tsx' },
+        { k: 'Runtime',    v: 'Client Component', cls: 'blue' },
+        { k: 'Framework',  v: 'Next.js 14+' }
+      ]},
+      { group: 'Funzionalità', rows: [
+        { k: 'Starter prompts', v: '4 quick-send' },
+        { k: 'Chat history',    v: 'state locale (useState)' },
+        { k: 'Env var',         v: 'NEXT_PUBLIC_API_URL' }
+      ]}
+    ],
+    connections: [
+      { dir: '→', to: 'API Route (/api/chat)', label: 'fetch POST', color: '#8b949e', desc: 'Chiama /api/chat con {message} via fetch; gestisce loading state e scroll automatico' }
+    ]
+  },
+  route: {
+    title: 'API Route',
+    subtitle: 'app/api/chat/route.ts',
+    color: '#388bfd',
+    props: [
+      { group: 'File', rows: [
+        { k: 'Path',      v: 'frontend/app/api/chat/route.ts' },
+        { k: 'Method',    v: 'POST', cls: 'blue' },
+        { k: 'Runtime',   v: 'Node.js / Edge' },
+        { k: 'Auth',      v: 'nessuna', cls: 'amber' }
+      ]},
+      { group: 'Env vars', rows: [
+        { k: 'ANTHROPIC_API_KEY', v: '.env' },
+        { k: 'ANTHROPIC_BASE_URL', v: '.env' }
+      ]},
+      { group: 'Modello', rows: [
+        { k: 'Model',      v: 'claude-sonnet-4-6' },
+        { k: 'max_tokens', v: '300' },
+        { k: 'System',     v: 'Setup Survival Coach' }
+      ]}
+    ],
+    connections: [
+      { dir: '→', to: 'Anthropic / Claude API', label: 'HTTP POST', color: '#e3b341', desc: 'POST a ${ANTHROPIC_BASE_URL}?subscription-key=${ANTHROPIC_API_KEY} con model, system prompt e messages' }
+    ]
+  },
+  fastapi: {
+    title: 'FastAPI Backend',
+    subtitle: 'api/index.py',
+    color: '#2ea043',
+    props: [
+      { group: 'File', rows: [
+        { k: 'Path',     v: 'api/index.py' },
+        { k: 'Runtime',  v: 'Python · Serverless', cls: 'green' },
+        { k: 'CORS',     v: 'allow_origins=["*"]', cls: 'amber' },
+        { k: 'Auth',     v: 'nessuna', cls: 'amber' }
+      ]},
+      { group: 'Endpoint', rows: [
+        { k: 'GET  /',         v: 'health check' },
+        { k: 'POST /api/chat', v: 'proxy → Claude' }
+      ]},
+      { group: 'Env vars', rows: [
+        { k: 'ANTHROPIC_API_KEY',  v: '.env' },
+        { k: 'ANTHROPIC_BASE_URL', v: '.env' }
+      ]},
+      { group: 'Nota', rows: [
+        { k: 'Deployment', v: 'vercel.json non include FastAPI nel build; percorso alternativo / locale' }
+      ]}
+    ],
+    connections: [
+      { dir: '→', to: 'Anthropic / Claude API', label: 'HTTP POST', color: '#3fb950', desc: 'POST a ${ANTHROPIC_BASE_URL}?subscription-key=${ANTHROPIC_API_KEY} con model=claude-sonnet-4-6, max_tokens=300', dashed: true }
+    ]
+  },
+  anthropic: {
+    title: 'Anthropic / Claude API',
+    subtitle: 'REST API esterna',
+    color: '#e3b341',
+    props: [
+      { group: 'Servizio', rows: [
+        { k: 'Provider', v: 'Anthropic' },
+        { k: 'Modello',  v: 'claude-sonnet-4-6', cls: 'amber' },
+        { k: 'Endpoint', v: 'ANTHROPIC_BASE_URL' },
+        { k: 'Auth',     v: 'subscription-key (query param)' }
+      ]},
+      { group: 'Parametri', rows: [
+        { k: 'max_tokens',       v: '300' },
+        { k: 'anthropic-version', v: '2023-06-01' },
+        { k: 'System prompt',    v: 'Setup Survival Coach' }
+      ]}
+    ],
+    connections: [
+      { dir: '←', to: 'Next.js API Route',  label: 'risposta JSON', color: '#388bfd', desc: 'Ritorna {content:[{text:"..."}]}; il route estrae content[0].text' },
+      { dir: '←', to: 'FastAPI Backend',    label: 'risposta JSON', color: '#3fb950', desc: 'Stessa struttura risposta; FastAPI la ritrasmette come {reply: text}', dashed: true }
+    ]
+  }
+};
+
+// ── Arrow definitions ─────────────────────────────────────────────
+const ARROWS = [
+  // Browser → page.tsx
+  { id: 'a1', from: 'box-browser', to: 'box-page',
+    fromSide: 'right', toSide: 'left',
+    color: '#388bfd', label: 'GET /', dashed: false,
+    desc: 'Browser carica la Chat UI (React SPA)' },
+
+  // Browser → route (POST)
+  { id: 'a2', from: 'box-browser', to: 'box-route',
+    fromSide: 'right', toSide: 'left',
+    color: '#388bfd', label: 'POST /api/chat', dashed: false,
+    desc: 'Il browser invia il messaggio tramite fetch da page.tsx' },
+
+  // page.tsx → route (internal)
+  { id: 'a3', from: 'box-page', to: 'box-route',
+    fromSide: 'right', toSide: 'left',
+    color: '#8b949e', label: 'fetch POST', dashed: false,
+    desc: 'Chiamata interna Next.js: fetch(\'/api/chat\', {message})' },
+
+  // route → anthropic
+  { id: 'a4', from: 'box-route', to: 'box-anthropic',
+    fromSide: 'right', toSide: 'left',
+    color: '#e3b341', label: 'HTTP POST', dashed: false,
+    desc: 'HTTP POST a Anthropic API: model=claude-sonnet-4-6, max_tokens=300' },
+
+  // fastapi → anthropic
+  { id: 'a5', from: 'box-fastapi', to: 'box-anthropic',
+    fromSide: 'right', toSide: 'left',
+    color: '#3fb950', label: 'HTTP POST', dashed: true,
+    desc: 'FastAPI chiama Anthropic API (percorso alternativo)' }
+];
+
+// ── Geometry helpers ──────────────────────────────────────────────
+function getBoxRect(id) {
+  const canvas = document.getElementById('canvas');
+  const cr = canvas.getBoundingClientRect();
+  const el = document.getElementById(id);
+  const r  = el.getBoundingClientRect();
+  return {
+    left:   r.left   - cr.left,
+    right:  r.right  - cr.left,
+    top:    r.top    - cr.top,
+    bottom: r.bottom - cr.top,
+    cx: (r.left + r.right) / 2 - cr.left,
+    cy: (r.top  + r.bottom) / 2 - cr.top,
+    w: r.width, h: r.height
+  };
+}
+
+function edgePoint(r, side) {
+  if (side === 'right') return { x: r.right,  y: r.cy };
+  if (side === 'left')  return { x: r.left,   y: r.cy };
+  if (side === 'top')   return { x: r.cx,     y: r.top };
+  if (side === 'bottom')return { x: r.cx,     y: r.bottom };
+}
+
+// ── Draw ──────────────────────────────────────────────────────────
+function drawArrows() {
+  const svg    = document.getElementById('svg-overlay');
+  const canvas = document.getElementById('canvas');
+  svg.setAttribute('width',  canvas.offsetWidth);
+  svg.setAttribute('height', canvas.offsetHeight);
+  svg.innerHTML = '';
+
+  // defs: arrowheads
+  const defs = document.createElementNS('http://www.w3.org/2000/svg','defs');
+  const colors = [...new Set(ARROWS.map(a => a.color))];
+  colors.forEach(c => {
+    const cid = 'ah_' + c.replace('#','');
+    const m = document.createElementNS('http://www.w3.org/2000/svg','marker');
+    m.setAttribute('id', cid);
+    m.setAttribute('markerWidth','7'); m.setAttribute('markerHeight','5');
+    m.setAttribute('refX','6'); m.setAttribute('refY','2.5');
+    m.setAttribute('orient','auto');
+    const poly = document.createElementNS('http://www.w3.org/2000/svg','polygon');
+    poly.setAttribute('points','0 0,7 2.5,0 5');
+    poly.setAttribute('fill', c);
+    m.appendChild(poly); defs.appendChild(m);
+  });
+  svg.appendChild(defs);
+
+  ARROWS.forEach(a => {
+    const fr = getBoxRect(a.from);
+    const tr = getBoxRect(a.to);
+    const p1 = edgePoint(fr, a.fromSide);
+    const p2 = edgePoint(tr, a.toSide);
+
+    // Special routing for a2 (browser → route, curve around page box)
+    let d;
+    if (a.id === 'a2') {
+      // go right from browser, then curve below the page box, then up to route
+      const midX = (p1.x + p2.x) / 2;
+      const yBelow = Math.max(fr.bottom, tr.bottom) + 28;
+      d = `M ${p1.x} ${p1.y} C ${p1.x + 60} ${p1.y}, ${p1.x + 60} ${yBelow}, ${midX} ${yBelow} S ${p2.x - 40} ${yBelow}, ${p2.x} ${p2.y}`;
+    } else if (a.id === 'a5') {
+      // fastapi → anthropic: curve up and right
+      const cp1x = p1.x + 120; const cp1y = p1.y;
+      const cp2x = p2.x - 40;  const cp2y = p2.y + 60;
+      d = `M ${p1.x} ${p1.y} C ${cp1x} ${cp1y}, ${cp2x} ${cp2y}, ${p2.x} ${p2.y}`;
+    } else {
+      const dx = Math.abs(p2.x - p1.x) * 0.45;
+      d = `M ${p1.x} ${p1.y} C ${p1.x + dx} ${p1.y}, ${p2.x - dx} ${p2.y}, ${p2.x} ${p2.y}`;
+    }
+
+    const path = document.createElementNS('http://www.w3.org/2000/svg','path');
+    path.setAttribute('d', d);
+    path.setAttribute('fill','none');
+    path.setAttribute('stroke', a.color);
+    path.setAttribute('stroke-width','2');
+    if (a.dashed) path.setAttribute('stroke-dasharray','6,4');
+    path.setAttribute('marker-end', `url(#ah_${a.color.replace('#','')})`);
+    path.style.pointerEvents = 'stroke';
+    path.style.cursor = 'help';
+    path.dataset.arrowId = a.id;
+
+    path.addEventListener('mouseenter', e => showArrowTooltip(e, a));
+    path.addEventListener('mousemove',  e => moveTooltip(e));
+    path.addEventListener('mouseleave', hideTooltip);
+    svg.appendChild(path);
+
+    // Label on path
+    const textG = document.createElementNS('http://www.w3.org/2000/svg','g');
+    textG.style.pointerEvents = 'none';
+
+    // Compute midpoint of cubic bezier at t=0.5
+    const [x0,y0] = [p1.x, p1.y];
+    let x3, y3;
+    x3 = p2.x; y3 = p2.y;
+    let cx1,cy1,cx2,cy2;
+    if (a.id === 'a2') {
+      const midX = (p1.x + p2.x)/2;
+      const yBelow = Math.max(fr.bottom,tr.bottom)+28;
+      cx1=p1.x+60; cy1=p1.y; cx2=midX; cy2=yBelow;
+    } else if (a.id === 'a5') {
+      cx1=p1.x+120; cy1=p1.y; cx2=p2.x-40; cy2=p2.y+60;
+    } else {
+      const dx=Math.abs(p2.x-p1.x)*0.45;
+      cx1=p1.x+dx; cy1=p1.y; cx2=p2.x-dx; cy2=p2.y;
+    }
+    const t=0.5;
+    const mx = (1-t)**3*x0 + 3*(1-t)**2*t*cx1 + 3*(1-t)*t**2*cx2 + t**3*x3;
+    const my = (1-t)**3*y0 + 3*(1-t)**2*t*cy1 + 3*(1-t)*t**2*cy2 + t**3*y3;
+
+    const rect = document.createElementNS('http://www.w3.org/2000/svg','rect');
+    rect.setAttribute('x', mx - 30); rect.setAttribute('y', my - 9);
+    rect.setAttribute('width','60'); rect.setAttribute('height','16');
+    rect.setAttribute('rx','3'); rect.setAttribute('fill','#0d1117');
+    rect.setAttribute('stroke', a.color); rect.setAttribute('stroke-width','1');
+    textG.appendChild(rect);
+
+    const txt = document.createElementNS('http://www.w3.org/2000/svg','text');
+    txt.setAttribute('x', mx); txt.setAttribute('y', my + 3.5);
+    txt.setAttribute('text-anchor','middle');
+    txt.setAttribute('fill', a.color);
+    txt.setAttribute('font-size','8.5'); txt.setAttribute('font-weight','600');
+    txt.setAttribute('font-family','system-ui,sans-serif');
+    txt.textContent = a.label;
+    textG.appendChild(txt);
+    svg.appendChild(textG);
+  });
+}
+
+// ── Selection ─────────────────────────────────────────────────────
+let _selected = null;
+
+function selectBox(id) {
+  if (_selected === id) { closePanel(); return; }
+  _selected = id;
+  document.querySelectorAll('.box').forEach(b => b.classList.remove('active'));
+  document.getElementById('box-' + id).classList.add('active');
+
+  const comp = COMPONENTS[id];
+  document.getElementById('panel-title').textContent = comp.title;
+  document.getElementById('panel-subtitle').textContent = comp.subtitle;
+
+  const panel = document.getElementById('detail-panel');
+  panel.classList.remove('collapsed');
+
+  const body = document.getElementById('panel-body');
+  let html = '';
+
+  comp.props.forEach(g => {
+    html += `<div class="prop-group"><div class="prop-title">${g.group}</div>`;
+    g.rows.forEach(r => {
+      html += `<div class="prop-row">
+        <span class="prop-key">${r.k}</span>
+        <span class="prop-val ${r.cls||''}">${r.v}</span>
+      </div>`;
+    });
+    html += '</div>';
+  });
+
+  if (comp.connections && comp.connections.length) {
+    html += `<div class="prop-group"><div class="prop-title">Connessioni</div>`;
+    comp.connections.forEach(c => {
+      html += `<div class="conn-item" style="border-color:${c.color}${c.dashed?';border-left-style:dashed':''}">
+        <div><span style="color:${c.color};font-weight:700">${c.dir} ${c.to}</span>
+             <span class="ci-arrow"> · ${c.label}</span></div>
+        <div class="ci-desc">${c.desc}</div>
+      </div>`;
+    });
+    html += '</div>';
+  }
+
+  body.innerHTML = html;
+}
+
+function closePanel() {
+  _selected = null;
+  document.querySelectorAll('.box').forEach(b => b.classList.remove('active'));
+  document.getElementById('detail-panel').classList.add('collapsed');
+}
+
+// ── Tooltip ───────────────────────────────────────────────────────
+function showArrowTooltip(e, a) {
+  const tt = document.getElementById('tooltip');
+  tt.innerHTML =
+    `<div><span class="tt-op" style="background:${a.color}">${a.label}</span></div>` +
+    `<div style="margin-top:4px;color:#8b949e;font-size:10px">${a.desc}</div>`;
+  tt.classList.add('visible');
+  moveTooltip(e);
+}
+function moveTooltip(e) {
+  const tt = document.getElementById('tooltip');
+  let l = e.clientX + 14, t = e.clientY + 14;
+  const r = tt.getBoundingClientRect();
+  if (l + r.width  > window.innerWidth  - 8) l = e.clientX - r.width  - 14;
+  if (t + r.height > window.innerHeight - 8) t = e.clientY - r.height - 14;
+  tt.style.left = Math.max(4,l) + 'px';
+  tt.style.top  = Math.max(4,t) + 'px';
+}
+function hideTooltip() { document.getElementById('tooltip').classList.remove('visible'); }
+
+// ── Init ──────────────────────────────────────────────────────────
+function init() {
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    drawArrows();
+  }));
+  window.addEventListener('resize', drawArrows);
+}
+
+init();
+</script>
+</body>
+</html>

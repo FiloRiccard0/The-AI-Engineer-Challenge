@@ -1,0 +1,49 @@
+{
+  "$schema_version": "1.1",
+  "generated_at": "2026-06-29T00:00:00Z",
+  "project": {
+    "name": "The-AI-Engineer-Challenge",
+    "title": "The AI Engineer Challenge — Data Flows",
+    "subtitle": "2 pipeline · 0 DB flows · 4 I/O esterni"
+  },
+  "databases": {},
+  "pipelines": {
+    "fastapi": {
+      "label": "FastAPI Backend",
+      "desc": "Python — gateway HTTP verso Claude",
+      "color": "#6a1b9a",
+      "schedule": "manual",
+      "entrypoint": "api/index.py"
+    },
+    "nextjs": {
+      "label": "Next.js API Route",
+      "desc": "TypeScript — route serverless verso Claude",
+      "color": "#0277bd",
+      "schedule": "manual",
+      "entrypoint": "frontend/app/api/chat/route.ts"
+    }
+  },
+  "ops": {
+    "SELECT":   { "color": "#1565C0", "label": "SELECT",   "desc": "lettura",         "dashed": true  },
+    "INSERT":   { "color": "#2e7d32", "label": "INSERT",   "desc": "scrittura",       "dashed": false },
+    "UPDATE":   { "color": "#e65100", "label": "UPDATE",   "desc": "modifica",        "dashed": false },
+    "CREATE":   { "color": "#6a1b9a", "label": "CREATE",   "desc": "init DDL",        "dashed": false },
+    "EXTERNAL": { "color": "#ef6c00", "label": "EXTERNAL", "desc": "sistema esterno", "dashed": true  }
+  },
+  "external": {
+    "anthropic_api": { "label": "Anthropic / Claude API", "type": "rest_api" },
+    "vercel":        { "label": "Vercel",                  "type": "api_gateway" }
+  },
+  "flows": [
+    { "p": "fastapi", "op": "EXTERNAL", "ext": "anthropic_api", "label": "http_out POST /messages — claude-sonnet-4-6", "evidence": [{ "file": "api/index.py", "lines": [56, 72], "snippet": "response = requests.post(\n    f\"{base_url}?subscription-key={api_key}\",\n    json={\"model\": \"claude-sonnet-4-6\", ...}" }] },
+    { "p": "fastapi", "op": "EXTERNAL", "ext": "vercel",        "label": "deploy — FastAPI su Vercel serverless",           "evidence": [{ "file": "vercel.json", "lines": [1, 9] }] },
+    { "p": "nextjs",  "op": "EXTERNAL", "ext": "anthropic_api", "label": "http_out POST /messages — claude-sonnet-4-6", "evidence": [{ "file": "frontend/app/api/chat/route.ts", "lines": [30, 50], "snippet": "const res = await fetch(`${baseUrl}?subscription-key=${apiKey}`, {\n  method: \"POST\",\n  body: JSON.stringify({ model: \"claude-sonnet-4-6\", ... })" }] },
+    { "p": "nextjs",  "op": "EXTERNAL", "ext": "vercel",        "label": "deploy — Next.js su Vercel serverless",           "evidence": [{ "file": "vercel.json", "lines": [1, 9] }] }
+  ],
+  "endpoints_inbound": [
+    { "path": "/",         "method": "GET",  "service": "fastapi", "auth_required": false, "tables_touched": [], "evidence": [{ "file": "api/index.py", "lines": [42, 44] }] },
+    { "path": "/api/chat", "method": "POST", "service": "fastapi", "auth_required": false, "tables_touched": [], "evidence": [{ "file": "api/index.py", "lines": [47, 73] }] },
+    { "path": "/api/chat", "method": "POST", "service": "nextjs",  "auth_required": false, "tables_touched": [], "evidence": [{ "file": "frontend/app/api/chat/route.ts", "lines": [20, 51] }] }
+  ],
+  "warnings": []
+}

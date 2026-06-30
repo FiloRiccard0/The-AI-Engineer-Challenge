@@ -1,0 +1,67 @@
+{
+  "$schema_version": "1.0",
+  "generated_at": "2026-06-29T00:00:00Z",
+  "pipeline": {
+    "id": "nextjs",
+    "title": "The AI Engineer Challenge — Pipeline Next.js API Route",
+    "subtitle": "1 step · 2 operazioni · on-request serverless",
+    "badge": "POST /api/chat",
+    "color": "#0277bd"
+  },
+  "steps": [
+    {
+      "id": "chat_route",
+      "num": 1,
+      "label": "chat_route",
+      "desc": "POST /api/chat → proxy a Claude API → risposta JSON",
+      "color": "#0277bd"
+    }
+  ],
+  "left_nodes": [
+    {
+      "id": "page_client",
+      "group": "Sistemi Esterni",
+      "label": "Next.js Page (UI)",
+      "table": "page.tsx\nfetch POST /api/chat",
+      "color": "#37474f",
+      "bg": "#eceff1"
+    }
+  ],
+  "right_nodes": [
+    {
+      "id": "claude_api_nextjs",
+      "group": "Sistemi Esterni",
+      "label": "Anthropic / Claude API",
+      "table": "claude-sonnet-4-6\nmax_tokens: 300",
+      "color": "#e65100",
+      "bg": "#fff3e0"
+    }
+  ],
+  "ops": {
+    "READ":    { "color": "#f57f17", "label": "READ (ext)",  "desc": "Lettura da sistema esterno",    "dashed": true  },
+    "SELECT":  { "color": "#1565C0", "label": "SELECT",      "desc": "Lettura da database (SQL)",     "dashed": true  },
+    "INSERT":  { "color": "#2e7d32", "label": "INSERT",      "desc": "Scrittura record in DB",        "dashed": false },
+    "UPDATE":  { "color": "#e65100", "label": "UPDATE",      "desc": "Aggiornamento record in DB",    "dashed": false },
+    "DELETE":  { "color": "#c62828", "label": "DELETE",      "desc": "Eliminazione record da DB",     "dashed": false },
+    "WRITE":   { "color": "#00838f", "label": "WRITE (ext)", "desc": "Scrittura su sistema esterno",  "dashed": false },
+    "TRIGGER": { "color": "#37474f", "label": "TRIGGER",     "desc": "Avvio job downstream",          "dashed": false }
+  },
+  "arrows": [
+    {
+      "num": 1,
+      "from": "page_client",
+      "to": "chat_route",
+      "op": "READ",
+      "desc": "Legge il messaggio utente da page.tsx via fetch POST /api/chat: {message: string}"
+    },
+    {
+      "num": 2,
+      "from": "chat_route",
+      "to": "claude_api_nextjs",
+      "op": "WRITE",
+      "desc": "HTTP POST a Anthropic API: model=claude-sonnet-4-6, max_tokens=300, system prompt + user message"
+    }
+  ],
+  "skipped_steps": [],
+  "warnings": []
+}

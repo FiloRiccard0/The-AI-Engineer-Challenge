@@ -1,0 +1,74 @@
+{
+  "$schema_version": "1.0",
+  "generated_at": "2026-06-29T00:00:00Z",
+  "pipeline": {
+    "id": "fastapi",
+    "title": "The AI Engineer Challenge — Pipeline FastAPI Backend",
+    "subtitle": "2 step · 2 operazioni · on-request serverless",
+    "badge": "POST /api/chat",
+    "color": "#6a1b9a"
+  },
+  "steps": [
+    {
+      "id": "health_check",
+      "num": 1,
+      "label": "health_check",
+      "desc": "GET / → risposta statica JSON di status",
+      "color": "#6a1b9a"
+    },
+    {
+      "id": "chat_handler",
+      "num": 2,
+      "label": "chat_handler",
+      "desc": "POST /api/chat → proxy a Claude API → risposta JSON",
+      "color": "#0277bd"
+    }
+  ],
+  "left_nodes": [
+    {
+      "id": "http_client",
+      "group": "Sistemi Esterni",
+      "label": "Browser / HTTP Client",
+      "table": "POST /api/chat\n{message: string}",
+      "color": "#37474f",
+      "bg": "#eceff1"
+    }
+  ],
+  "right_nodes": [
+    {
+      "id": "claude_api",
+      "group": "Sistemi Esterni",
+      "label": "Anthropic / Claude API",
+      "table": "claude-sonnet-4-6\nmax_tokens: 300",
+      "color": "#e65100",
+      "bg": "#fff3e0"
+    }
+  ],
+  "ops": {
+    "READ":    { "color": "#f57f17", "label": "READ (ext)",  "desc": "Lettura da sistema esterno",    "dashed": true  },
+    "SELECT":  { "color": "#1565C0", "label": "SELECT",      "desc": "Lettura da database (SQL)",     "dashed": true  },
+    "INSERT":  { "color": "#2e7d32", "label": "INSERT",      "desc": "Scrittura record in DB",        "dashed": false },
+    "UPDATE":  { "color": "#e65100", "label": "UPDATE",      "desc": "Aggiornamento record in DB",    "dashed": false },
+    "DELETE":  { "color": "#c62828", "label": "DELETE",      "desc": "Eliminazione record da DB",     "dashed": false },
+    "WRITE":   { "color": "#00838f", "label": "WRITE (ext)", "desc": "Scrittura su sistema esterno",  "dashed": false },
+    "TRIGGER": { "color": "#37474f", "label": "TRIGGER",     "desc": "Avvio job downstream",          "dashed": false }
+  },
+  "arrows": [
+    {
+      "num": 1,
+      "from": "http_client",
+      "to": "chat_handler",
+      "op": "READ",
+      "desc": "Legge il messaggio utente dal body HTTP POST /api/chat: {message: string}"
+    },
+    {
+      "num": 2,
+      "from": "chat_handler",
+      "to": "claude_api",
+      "op": "WRITE",
+      "desc": "HTTP POST a Anthropic API: model=claude-sonnet-4-6, max_tokens=300, system prompt + user message"
+    }
+  ],
+  "skipped_steps": [],
+  "warnings": []
+}

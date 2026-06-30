@@ -1,0 +1,805 @@
+<!--
+  ============================================================
+  TEMPLATE: templates/step-dashboard-v2.html
+  Version: 2.0
+  Used by the `pipeline-step-dashboard` Claude skill.
+
+  Changes from v1:
+  - Filters restyled to match flows-dashboard: grid layout with section
+    cards, icons, section-title/section-content/section-divider pattern
+  - Legend restyled to match flows-dashboard: legend-box + legend-swatch
+  - Search function added: highlights nodes (label + table) and steps
+    (label + desc) matching the query; dims non-matching elements
+
+  The skill replaces the block between:
+       // === DATA INJECTION START ===
+       // === DATA INJECTION END ===
+  with pipeline-specific data and writes the result to
+  <pipeline_id>-pipeline-dashboard.html.
+
+  The default data below renders the daily pipeline as a
+  previewable reference — it matches daily-pipeline-dashboard.html.
+  ============================================================
+-->
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Pipeline Dashboard</title>
+</head>
+<body>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #f0f2f5; color: #1a1a1a; font-size: 13px; }
+
+  .header {
+    background: linear-gradient(135deg, #01579b 0%, #0277bd 100%);
+    color: white; padding: 13px 22px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.25);
+    position: sticky; top: 0; z-index: 100;
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .header h1 { margin: 0; font-size: 16px; font-weight: 700; letter-spacing: 0.2px; }
+  .header .subtitle { font-size: 11px; opacity: 0.85; margin-top: 2px; }
+  .header .badge {
+    background: rgba(255,255,255,0.18); border: 1px solid rgba(255,255,255,0.3);
+    border-radius: 5px; padding: 4px 11px; font-size: 11px; font-weight: 600;
+    letter-spacing: 0.3px; white-space: nowrap;
+  }
+
+  /* ── Filters — grid layout (flows-dashboard style) ── */
+  .filters {
+    background: white; padding: 10px 20px;
+    border-bottom: 1px solid #e0e0e0;
+    position: sticky; top: 52px; z-index: 99;
+    display: grid;
+    grid-template-columns: minmax(380px, 2fr) minmax(250px, 1.2fr) minmax(220px, 1fr);
+    gap: 12px; align-items: stretch;
+  }
+  @media (max-width: 1100px) { .filters { grid-template-columns: 1fr; } }
+
+  .filter-section {
+    background: #f8fafc; border: 1px solid #dde2e8;
+    border-radius: 8px; padding: 8px 12px 10px;
+    display: flex; flex-direction: column; min-width: 0;
+  }
+  .filter-section.search-section { background: #f5f7ff; border-color: #c5cae9; }
+
+  .section-title {
+    font-size: 10px; font-weight: 700;
+    text-transform: uppercase; letter-spacing: 0.8px; color: #5a6068;
+    display: flex; align-items: center; gap: 6px;
+    margin: 0 0 8px; padding-bottom: 6px;
+    border-bottom: 1px solid #e3e7ec;
+  }
+  .section-title .icon { font-size: 12px; opacity: 0.85; }
+  .section-title .hint {
+    margin-left: auto; font-weight: 400;
+    font-size: 9px; color: #94999f;
+    text-transform: none; letter-spacing: 0;
+  }
+
+  .section-content {
+    display: flex; flex-wrap: wrap; gap: 6px;
+    align-items: center; flex: 1;
+  }
+  #step-filters, #op-filters { display: contents; }
+  .section-divider {
+    width: 1px; align-self: stretch;
+    background: #d8dde3; margin: 2px 4px;
+  }
+
+  .filter-btn {
+    padding: 4px 10px; border-radius: 14px; border: 1.5px solid;
+    background: white; cursor: pointer; font-size: 11px; font-weight: 500;
+    transition: all 0.15s; user-select: none;
+  }
+  .filter-btn.active { color: white; }
+  .filter-btn:not(.active) { color: #999 !important; border-color: #ccc !important; background: white !important; }
+  .filter-btn:hover { transform: translateY(-1px); box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+
+  .toggle-all {
+    padding: 3px 9px; border-radius: 4px;
+    border: 1px solid #b8bcc2; background: white;
+    cursor: pointer; font-size: 10px; color: #555; font-weight: 500;
+  }
+  .toggle-all:hover { background: #eef1f5; border-color: #888; }
+
+  /* Search */
+  .search-input-wrap { position: relative; margin-bottom: 6px; }
+  .search-input {
+    padding: 7px 30px 7px 32px;
+    border: 1px solid #c5cae9; border-radius: 18px;
+    font-size: 11px; width: 100%; outline: none; background: white;
+    transition: border-color 0.15s, box-shadow 0.15s;
+  }
+  .search-input:focus { border-color: #0277bd; box-shadow: 0 0 0 3px rgba(2,119,189,0.12); }
+  .search-icon {
+    position: absolute; left: 11px; top: 50%; transform: translateY(-50%);
+    width: 14px; height: 14px; opacity: 0.5; pointer-events: none; color: #0277bd;
+  }
+  .search-clear {
+    position: absolute; right: 8px; top: 50%; transform: translateY(-50%);
+    background: #e0e0e0; border: none; border-radius: 50%;
+    width: 18px; height: 18px; cursor: pointer; font-size: 12px;
+    color: #555; display: none; line-height: 1; padding: 0;
+  }
+  .search-clear.visible { display: inline-flex; align-items: center; justify-content: center; }
+  .search-clear:hover { background: #bdbdbd; color: #000; }
+  .search-count {
+    font-size: 10px; color: #5e6770;
+    display: block; padding: 0 6px; min-height: 14px;
+  }
+  .search-count strong { color: #0277bd; }
+
+  /* ── Legend (flows-dashboard style) ── */
+  .legend-box {
+    background: white; border-bottom: 1px solid #e3e6ec;
+    padding: 8px 22px; font-size: 11px;
+  }
+  .legend-box h4 {
+    margin: 0 0 6px 0; font-size: 10px; font-weight: 700;
+    text-transform: uppercase; letter-spacing: 0.7px; color: #666;
+  }
+  .legend-items { display: flex; gap: 16px; flex-wrap: wrap; align-items: center; }
+  .legend-item { display: flex; align-items: center; gap: 6px; color: #444; }
+  .legend-swatch { width: 24px; height: 3px; border-radius: 2px; flex-shrink: 0; }
+
+  /* ── Canvas ── */
+  .canvas-wrap { padding: 22px 20px 30px; overflow-x: auto; }
+  #canvas { position: relative; width: 1160px; margin: 0 auto; }
+  #svg-layer { position: absolute; top: 0; left: 0; overflow: visible; pointer-events: none; }
+
+  .col-left   { position: absolute; left: 0;    width: 278px; top: 0; }
+  .col-center { position: absolute; left: 438px; width: 284px; top: 0; }
+  .col-right  { position: absolute; left: 872px; width: 278px; top: 0; }
+
+  .col-title {
+    font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.8px;
+    color: #1a237e; background: #e8eaf6; border: 1px solid #c5cae9;
+    border-radius: 5px; padding: 5px 10px; margin-bottom: 12px; text-align: center;
+  }
+
+  .node-group { margin-bottom: 13px; }
+  .node-group-title { font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.7px; color: #9aa; margin-bottom: 5px; padding-left: 2px; }
+  .node { border-radius: 6px; padding: 6px 10px; margin-bottom: 5px; border: 1.5px solid; font-size: 10px; transition: box-shadow 0.15s, opacity 0.15s; }
+  .node .n-label { font-weight: 700; font-family: "SF Mono", Consolas, "Courier New", monospace; display: block; }
+  .node .n-table { opacity: 0.85; display: block; font-size: 9px; margin-top: 1px; font-family: "SF Mono", Consolas, monospace; }
+  .node.active-node { box-shadow: 0 0 0 3px rgba(255,193,7,0.65) !important; }
+  .node.dimmed-node { opacity: 0.22; }
+
+  /* Search highlights — placed after active/dimmed to win via cascade */
+  .node.search-match { outline: 2.5px solid #f57f17 !important; outline-offset: 2px; opacity: 1 !important; box-shadow: 0 2px 10px rgba(245,127,23,0.25) !important; }
+  .node.search-no-match { opacity: 0.14 !important; }
+  .step-box.search-match { outline: 3px solid #ffd54f !important; outline-offset: 2px; opacity: 1 !important; }
+  .step-box.search-no-match { opacity: 0.14 !important; }
+
+  .step-box { border-radius: 10px; padding: 10px 12px 10px 46px; cursor: pointer; transition: all 0.18s; user-select: none; border: 2px solid rgba(255,255,255,0.28); position: relative; color: white; }
+  .step-box:hover { transform: scale(1.025); box-shadow: 0 6px 18px rgba(0,0,0,0.22); }
+  .step-box.disabled { opacity: 0.28; }
+  .step-num { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); width: 27px; height: 27px; border-radius: 50%; background: rgba(255,255,255,0.26); color: white; text-align: center; line-height: 27px; font-size: 12px; font-weight: 800; }
+  .step-name { font-size: 12px; font-weight: 700; display: block; word-break: break-all; }
+  .step-desc { font-size: 10px; opacity: 0.87; display: block; margin-top: 3px; line-height: 1.35; }
+  .step-connector { width: 2px; background: #b0bec5; margin: 4px auto; border-radius: 1px; height: 10px; }
+
+  #tooltip { position: fixed; background: rgba(14,16,28,0.97); color: white; padding: 10px 13px; border-radius: 8px; font-size: 11px; line-height: 1.55; pointer-events: none; z-index: 500; max-width: 370px; box-shadow: 0 8px 28px rgba(0,0,0,0.38); display: none; }
+  #tooltip.visible { display: block; }
+  #tooltip .tt-header { display: flex; align-items: center; gap: 8px; margin-bottom: 5px; }
+  #tooltip .tt-badge { width: 23px; height: 23px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 800; color: white; flex-shrink: 0; border: 2px solid rgba(255,255,255,0.4); }
+  #tooltip .tt-op { display: inline-block; padding: 2px 7px; border-radius: 4px; font-size: 9px; font-weight: 700; letter-spacing: 0.4px; color: white; }
+  #tooltip .tt-flow { font-size: 11px; color: #b0b8d0; margin: 2px 0; }
+  #tooltip .tt-flow .arr { color: #667; margin: 0 5px; font-weight: 700; }
+  #tooltip .tt-step-label { font-weight: 700; color: white; }
+  #tooltip .tt-desc { font-size: 11px; color: #cdd5e8; margin-top: 7px; padding-top: 7px; border-top: 1px solid rgba(255,255,255,0.13); line-height: 1.55; }
+
+  .stats-bar { background: white; border-top: 1px solid #e3e6ec; padding: 6px 22px; font-size: 11px; color: #667; display: flex; gap: 18px; flex-wrap: wrap; }
+  .stats-bar strong { color: #0277bd; }
+
+  /* ── Hover highlighting — placed last to win over search via cascade ── */
+  .node.hover-dimmed   { opacity: 0.12 !important; }
+  .node.hover-highlight { opacity: 1 !important; box-shadow: 0 0 0 3px rgba(255,193,7,0.9) !important; }
+  .step-box.hover-dimmed  { opacity: 0.18 !important; }
+  .step-box.hover-highlight { opacity: 1 !important; box-shadow: 0 6px 22px rgba(0,0,0,0.38) !important; }
+  #svg-layer path.hover-dimmed  { opacity: 0.1 !important; }
+  #svg-layer path.hover-highlight { stroke-width: 3.5 !important; opacity: 1 !important; }
+  #svg-layer g.hover-dimmed  { opacity: 0.1 !important; }
+  #svg-layer g.hover-highlight { opacity: 1 !important; }
+
+  /* ── Op-badges inside node cards ── */
+  .node .n-ops { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 5px; }
+  .op-badge { display: inline-block; width: 14px; height: 14px; border-radius: 3px; font-size: 8px; font-weight: 700; color: white; text-align: center; line-height: 14px; cursor: default; }
+</style>
+
+<div class="header" id="header">
+  <div>
+    <h1 id="header-title">Pipeline Dashboard</h1>
+    <div class="subtitle" id="header-subtitle"></div>
+  </div>
+  <div class="badge" id="header-badge"></div>
+</div>
+
+<div class="filters">
+  <div class="filter-section">
+    <div class="section-title">
+      <span class="icon">⚡</span> Step
+      <span class="hint" id="step-count-hint"></span>
+    </div>
+    <div class="section-content">
+      <div id="step-filters"></div>
+      <span class="section-divider"></span>
+      <button class="toggle-all" onclick="toggleSteps(true)">Tutti</button>
+      <button class="toggle-all" onclick="toggleSteps(false)">Nessuno</button>
+    </div>
+  </div>
+
+  <div class="filter-section">
+    <div class="section-title">
+      <span class="icon">⚙️</span> Operazioni
+      <span class="hint" id="op-count-hint"></span>
+    </div>
+    <div class="section-content">
+      <div id="op-filters"></div>
+      <span class="section-divider"></span>
+      <button class="toggle-all" onclick="toggleOps(true)">Tutte</button>
+      <button class="toggle-all" onclick="toggleOps(false)">Nessuna</button>
+    </div>
+  </div>
+
+  <div class="filter-section search-section">
+    <div class="section-title">
+      <span class="icon">🔍</span> Ricerca
+    </div>
+    <div class="search-input-wrap">
+      <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+        <circle cx="11" cy="11" r="7"></circle>
+        <line x1="21" y1="21" x2="16.5" y2="16.5"></line>
+      </svg>
+      <input type="text" class="search-input" id="search-input"
+             placeholder="es. clusters, works, reports…" autocomplete="off">
+      <button class="search-clear" id="search-clear" onclick="clearSearch()">×</button>
+    </div>
+    <span class="search-count" id="search-count"></span>
+  </div>
+</div>
+
+<div class="legend-box">
+  <h4>Legenda operazioni</h4>
+  <div class="legend-items" id="legend-items"></div>
+</div>
+
+<div class="canvas-wrap">
+  <div id="canvas">
+    <svg id="svg-layer"></svg>
+    <div class="col-left"   id="col-left"></div>
+    <div class="col-center" id="col-center"></div>
+    <div class="col-right"  id="col-right"></div>
+  </div>
+</div>
+
+<div class="stats-bar" id="stats-bar"></div>
+<div id="tooltip"></div>
+
+<script>
+// === DATA INJECTION START ===
+const PIPELINE_META = {
+  id: "nextjs",
+  title: "The AI Engineer Challenge — Pipeline Next.js API Route",
+  subtitle: "1 step · 2 operazioni · on-request serverless",
+  badge: "POST /api/chat",
+  color: "#0277bd"
+};
+
+const STEPS = [
+  { id: "chat_route", num: 1, label: "chat_route", desc: "POST /api/chat → proxy a Claude API → risposta JSON", color: "#0277bd" }
+];
+
+const LEFT_NODES = [
+  { id: "page_client", group: "Sistemi Esterni", label: "Next.js Page (UI)", table: "page.tsx\nfetch POST /api/chat", color: "#37474f", bg: "#eceff1" }
+];
+
+const RIGHT_NODES = [
+  { id: "claude_api_nextjs", group: "Sistemi Esterni", label: "Anthropic / Claude API", table: "claude-sonnet-4-6\nmax_tokens: 300", color: "#e65100", bg: "#fff3e0" }
+];
+
+const OPS = {
+  READ:    { color: "#f57f17", label: "READ (ext)",  desc: "Lettura da sistema esterno",    dashed: true  },
+  SELECT:  { color: "#1565C0", label: "SELECT",      desc: "Lettura da database (SQL)",     dashed: true  },
+  INSERT:  { color: "#2e7d32", label: "INSERT",      desc: "Scrittura record in DB",        dashed: false },
+  UPDATE:  { color: "#e65100", label: "UPDATE",      desc: "Aggiornamento record in DB",    dashed: false },
+  DELETE:  { color: "#c62828", label: "DELETE",      desc: "Eliminazione record da DB",     dashed: false },
+  WRITE:   { color: "#00838f", label: "WRITE (ext)", desc: "Scrittura su sistema esterno",  dashed: false },
+  TRIGGER: { color: "#37474f", label: "TRIGGER",     desc: "Avvio job downstream",          dashed: false }
+};
+
+const ARROWS = [
+  { num: 1, from: "page_client", to: "chat_route",      op: "READ",  desc: "Legge il messaggio utente da page.tsx via fetch POST /api/chat: {message: string}" },
+  { num: 2, from: "chat_route",  to: "claude_api_nextjs", op: "WRITE", desc: "HTTP POST a Anthropic API: model=claude-sonnet-4-6, max_tokens=300, system prompt + user message" }
+];
+// === DATA INJECTION END ===
+
+// ═══════════════════════════════════════════
+//  RUNTIME (do not modify — replace only the DATA INJECTION block above)
+// ═══════════════════════════════════════════
+
+const STEP_IDS  = new Set(STEPS.map(s => s.id));
+const ALL_NODES = [...LEFT_NODES, ...RIGHT_NODES];
+
+const state = {
+  steps:   new Set(STEPS.map(s => s.id)),
+  ops:     new Set(Object.keys(OPS)),
+  search:  '',
+  hovered: null
+};
+
+function isStep(id) { return STEP_IDS.has(id); }
+
+// --- Apply metadata ---
+function applyMeta() {
+  document.title = PIPELINE_META.title;
+  document.getElementById('header-title').textContent    = PIPELINE_META.title;
+  document.getElementById('header-subtitle').textContent = PIPELINE_META.subtitle;
+  document.getElementById('header-badge').textContent    = PIPELINE_META.badge;
+  const headerEl = document.getElementById('header');
+  if (PIPELINE_META.color) {
+    headerEl.style.background =
+      `linear-gradient(135deg, ${PIPELINE_META.color}dd 0%, ${PIPELINE_META.color} 100%)`;
+  }
+}
+
+// --- Filters & Legend ---
+function renderFilters() {
+  document.getElementById('step-count-hint').textContent = STEPS.length + ' step';
+
+  const sf = document.getElementById('step-filters');
+  STEPS.forEach(s => {
+    const btn = document.createElement('button');
+    btn.className = 'filter-btn active';
+    btn.style.background = s.color; btn.style.borderColor = s.color;
+    btn.textContent = s.num + '. ' + s.id.replace(/_/g, ' ');
+    btn.dataset.step = s.id;
+    btn.onclick = () => toggleStep(s.id);
+    sf.appendChild(btn);
+  });
+
+  document.getElementById('op-count-hint').textContent = Object.keys(OPS).length + ' tipologie';
+
+  const of = document.getElementById('op-filters');
+  Object.entries(OPS).forEach(([k, v]) => {
+    const btn = document.createElement('button');
+    btn.className = 'filter-btn active';
+    btn.style.background = v.color; btn.style.borderColor = v.color;
+    btn.textContent = v.label;
+    btn.dataset.op = k;
+    btn.onclick = () => toggleOp(k);
+    of.appendChild(btn);
+  });
+
+  const lg = document.getElementById('legend-items');
+  Object.entries(OPS).forEach(([k, v]) => {
+    const item = document.createElement('div');
+    item.className = 'legend-item';
+    const sw = document.createElement('div');
+    sw.className = 'legend-swatch';
+    sw.style.background = v.dashed
+      ? `repeating-linear-gradient(90deg,${v.color} 0 4px,transparent 4px 7px)`
+      : v.color;
+    const txt = document.createElement('span');
+    txt.textContent = `${v.label} — ${v.desc}`;
+    item.appendChild(sw); item.appendChild(txt);
+    lg.appendChild(item);
+  });
+}
+
+function updateFilterButtons() {
+  document.querySelectorAll('[data-step]').forEach(btn => {
+    const s  = STEPS.find(x => x.id === btn.dataset.step);
+    const on = state.steps.has(btn.dataset.step);
+    btn.classList.toggle('active', on);
+    if (on) { btn.style.background = s.color; btn.style.borderColor = s.color; }
+  });
+  document.querySelectorAll('[data-op]').forEach(btn => {
+    const on = state.ops.has(btn.dataset.op);
+    btn.classList.toggle('active', on);
+    if (on) {
+      btn.style.background  = OPS[btn.dataset.op].color;
+      btn.style.borderColor = OPS[btn.dataset.op].color;
+    }
+  });
+}
+
+function toggleStep(id) { state.steps.has(id) ? state.steps.delete(id) : state.steps.add(id); redraw(); }
+function toggleOp(k)     { state.ops.has(k)    ? state.ops.delete(k)    : state.ops.add(k);    redraw(); }
+function toggleSteps(on) { state.steps = on ? new Set(STEPS.map(s => s.id)) : new Set(); redraw(); }
+function toggleOps(on)   { state.ops   = on ? new Set(Object.keys(OPS))    : new Set(); redraw(); }
+
+// --- Search ---
+function setupSearch() {
+  const input = document.getElementById('search-input');
+  input.addEventListener('input', () => {
+    state.search = input.value.trim().toLowerCase();
+    document.getElementById('search-clear').classList.toggle('visible', state.search.length > 0);
+    applySearch();
+  });
+  input.addEventListener('keydown', e => { if (e.key === 'Escape') clearSearch(); });
+}
+
+function clearSearch() {
+  document.getElementById('search-input').value = '';
+  document.getElementById('search-clear').classList.remove('visible');
+  state.search = '';
+  applySearch();
+}
+
+function applySearch() {
+  const q = state.search;
+  let matches = 0;
+
+  ALL_NODES.forEach(n => {
+    const el = document.getElementById('node-' + n.id);
+    if (!el) return;
+    el.classList.remove('search-match', 'search-no-match');
+    if (q) {
+      const text = (n.label + ' ' + n.table).toLowerCase();
+      if (text.includes(q)) { el.classList.add('search-match'); matches++; }
+      else                   { el.classList.add('search-no-match'); }
+    }
+  });
+
+  STEPS.forEach(s => {
+    const el = document.getElementById('step-' + s.id);
+    if (!el) return;
+    el.classList.remove('search-match', 'search-no-match');
+    if (q) {
+      const text = (s.label + ' ' + s.desc).toLowerCase();
+      if (text.includes(q)) { el.classList.add('search-match'); matches++; }
+      else                   { el.classList.add('search-no-match'); }
+    }
+  });
+
+  const countEl = document.getElementById('search-count');
+  countEl.innerHTML = q
+    ? `<strong>${matches}</strong> risultat${matches === 1 ? 'o' : 'i'}`
+    : '';
+}
+
+// --- Render columns ---
+function renderColumns() {
+  renderNodeCol('col-left',  LEFT_NODES,  '⬅ Fonti / Input');
+  renderNodeCol('col-right', RIGHT_NODES, 'Output / Destinazioni ➡');
+  renderCenterSteps();
+}
+
+function renderNodeCol(colId, nodes, title) {
+  const col = document.getElementById(colId);
+  col.innerHTML = `<div class="col-title">${title}</div>`;
+  const groups = {};
+  nodes.forEach(n => { if (!groups[n.group]) groups[n.group] = []; groups[n.group].push(n); });
+  Object.entries(groups).forEach(([gName, items]) => {
+    const g  = document.createElement('div'); g.className = 'node-group';
+    const gt = document.createElement('div'); gt.className = 'node-group-title'; gt.textContent = gName;
+    g.appendChild(gt);
+    items.forEach(n => {
+      const el = document.createElement('div');
+      el.className = 'node'; el.id = 'node-' + n.id;
+      el.style.background  = n.bg;
+      el.style.borderColor = n.color;
+      el.style.color       = n.color;
+      el.innerHTML = `<span class="n-label">${n.label}</span><span class="n-table">${n.table.replace(/\n/g, '<br>')}</span><span class="n-ops"></span>`;
+      el.addEventListener('mouseenter', () => { state.hovered = n.id; updateHover(); });
+      el.addEventListener('mouseleave', () => { state.hovered = null; updateHover(); });
+      g.appendChild(el);
+    });
+    col.appendChild(g);
+  });
+}
+
+function renderCenterSteps() {
+  const col = document.getElementById('col-center');
+  col.innerHTML = `<div class="col-title">Steps — Ordine Esecuzione</div>`;
+  STEPS.forEach((s, i) => {
+    const box = document.createElement('div');
+    box.className = 'step-box'; box.id = 'step-' + s.id;
+    box.style.background = `linear-gradient(135deg,${s.color}e8 0%,${s.color} 100%)`;
+    box.innerHTML =
+      `<span class="step-num">${s.num}</span>` +
+      `<span class="step-name">${s.label}</span>` +
+      `<span class="step-desc">${s.desc}</span>`;
+    box.onclick = () => toggleStep(s.id);
+    box.addEventListener('mouseenter', () => { state.hovered = s.id; updateHover(); });
+    box.addEventListener('mouseleave', () => { state.hovered = null; updateHover(); });
+    col.appendChild(box);
+    if (i < STEPS.length - 1) {
+      const conn = document.createElement('div'); conn.className = 'step-connector';
+      col.appendChild(conn);
+    }
+  });
+}
+
+// --- Geometry ---
+function getRect(el) {
+  const cr = document.getElementById('canvas').getBoundingClientRect();
+  const r  = el.getBoundingClientRect();
+  return {
+    left:  r.left   - cr.left, right:  r.right  - cr.left,
+    top:   r.top    - cr.top,  bottom: r.bottom  - cr.top,
+    cx: (r.left + r.right) / 2 - cr.left,
+    cy: (r.top  + r.bottom) / 2 - cr.top,
+    w: r.width, h: r.height
+  };
+}
+
+function bezierMid(x1, y1, cx1, cy1, cx2, cy2, x2, y2, t) {
+  t = t || 0.5;
+  return {
+    x: (1-t)**3*x1 + 3*(1-t)**2*t*cx1 + 3*(1-t)*t**2*cx2 + t**3*x2,
+    y: (1-t)**3*y1 + 3*(1-t)**2*t*cy1 + 3*(1-t)*t**2*cy2 + t**3*y2
+  };
+}
+
+// --- Draw arrows ---
+function arrowVisible(a) {
+  if (!state.ops.has(a.op)) return false;
+  const sid = isStep(a.from) ? a.from : isStep(a.to) ? a.to : null;
+  return !sid || state.steps.has(sid);
+}
+
+// --- Hover highlight (mirrors flows-dashboard pipeline hover) ---
+function updateHover() {
+  const h = state.hovered;
+
+  // SVG paths
+  document.querySelectorAll('#svg-layer path[data-from]').forEach(path => {
+    path.classList.remove('hover-dimmed', 'hover-highlight');
+    if (h) {
+      if (path.dataset.from === h || path.dataset.to === h) path.classList.add('hover-highlight');
+      else                                                   path.classList.add('hover-dimmed');
+    }
+  });
+
+  // SVG circle/number badges
+  document.querySelectorAll('#svg-layer g[data-from]').forEach(g => {
+    g.classList.remove('hover-dimmed', 'hover-highlight');
+    if (h) {
+      if (g.dataset.from === h || g.dataset.to === h) g.classList.add('hover-highlight');
+      else                                             g.classList.add('hover-dimmed');
+    }
+  });
+
+  // Nodes
+  ALL_NODES.forEach(n => {
+    const el = document.getElementById('node-' + n.id); if (!el) return;
+    el.classList.remove('hover-dimmed', 'hover-highlight');
+    if (!h) return;
+    if (n.id === h) {
+      el.classList.add('hover-highlight');
+    } else if (isStep(h)) {
+      const connected = ARROWS.some(a => arrowVisible(a) && (a.from === n.id || a.to === n.id) && (a.from === h || a.to === h));
+      el.classList.toggle('hover-highlight', connected);
+      el.classList.toggle('hover-dimmed', !connected);
+    } else {
+      el.classList.add('hover-dimmed');
+    }
+  });
+
+  // Step boxes
+  STEPS.forEach(s => {
+    const el = document.getElementById('step-' + s.id); if (!el) return;
+    el.classList.remove('hover-dimmed', 'hover-highlight');
+    if (!h) return;
+    if (s.id === h) {
+      el.classList.add('hover-highlight');
+    } else if (!isStep(h)) {
+      const connected = ARROWS.some(a => arrowVisible(a) && (a.from === h || a.to === h) && (a.from === s.id || a.to === s.id));
+      el.classList.toggle('hover-highlight', connected);
+      el.classList.toggle('hover-dimmed', !connected);
+    } else {
+      el.classList.add('hover-dimmed');
+    }
+  });
+}
+
+function drawArrows() {
+  const svg    = document.getElementById('svg-layer');
+  const canvas = document.getElementById('canvas');
+  svg.setAttribute('width',  canvas.offsetWidth);
+  svg.setAttribute('height', canvas.offsetHeight);
+  svg.innerHTML = '';
+
+  const defs = document.createElementNS('http://www.w3.org/2000/svg', 'defs');
+  Object.entries(OPS).forEach(([k, v]) => {
+    const m = document.createElementNS('http://www.w3.org/2000/svg', 'marker');
+    m.setAttribute('id', 'ah-' + k);
+    m.setAttribute('markerWidth', '7'); m.setAttribute('markerHeight', '5');
+    m.setAttribute('refX', '6');       m.setAttribute('refY', '2.5');
+    m.setAttribute('orient', 'auto');
+    const p = document.createElementNS('http://www.w3.org/2000/svg', 'polygon');
+    p.setAttribute('points', '0 0, 7 2.5, 0 5'); p.setAttribute('fill', v.color);
+    m.appendChild(p); defs.appendChild(m);
+  });
+  svg.appendChild(defs);
+
+  const inMap = {}, outMap = {};
+  ARROWS.forEach(a => {
+    if (isStep(a.to))   { (inMap[a.to]   = inMap[a.to]   || []).push(a); }
+    if (isStep(a.from)) { (outMap[a.from] = outMap[a.from] || []).push(a); }
+  });
+
+  // Clear op-badges before redrawing
+  const nodeOps = {};
+  ALL_NODES.forEach(n => {
+    const el = document.getElementById('node-' + n.id); if (!el) return;
+    const s = el.querySelector('.n-ops'); if (s) s.innerHTML = '';
+  });
+
+  let visCount = 0;
+
+  ARROWS.forEach(a => {
+    if (!arrowVisible(a)) return;
+    visCount++;
+
+    const fromEl = document.getElementById((isStep(a.from) ? 'step-' : 'node-') + a.from);
+    const toEl   = document.getElementById((isStep(a.to)   ? 'step-' : 'node-') + a.to);
+    if (!fromEl || !toEl) return;
+
+    const fr = getRect(fromEl), tr = getRect(toEl);
+    let x1, y1, x2, y2, cp1x, cp1y, cp2x, cp2y;
+
+    if (!isStep(a.from) && isStep(a.to)) {
+      const list = inMap[a.to] || [a]; const idx = list.indexOf(a); const cnt = list.length;
+      const sr = getRect(document.getElementById('step-' + a.to));
+      x1 = fr.right; y1 = fr.cy;
+      x2 = sr.left;  y2 = sr.top + sr.h * (idx + 1) / (cnt + 1);
+      const dx = Math.abs(x2 - x1) * 0.42; cp1x = x1 + dx; cp1y = y1; cp2x = x2 - dx; cp2y = y2;
+    } else if (isStep(a.from) && !isStep(a.to)) {
+      const list = outMap[a.from] || [a]; const idx = list.indexOf(a); const cnt = list.length;
+      const sr = getRect(document.getElementById('step-' + a.from));
+      x1 = sr.right; y1 = sr.top + sr.h * (idx + 1) / (cnt + 1);
+      x2 = tr.left;  y2 = tr.cy;
+      const dx = Math.abs(x2 - x1) * 0.42; cp1x = x1 + dx; cp1y = y1; cp2x = x2 - dx; cp2y = y2;
+    } else { return; }
+
+    const op    = OPS[a.op];
+    const pathD = `M ${x1} ${y1} C ${cp1x} ${cp1y}, ${cp2x} ${cp2y}, ${x2} ${y2}`;
+
+    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    path.setAttribute('d', pathD); path.setAttribute('fill', 'none');
+    path.setAttribute('stroke', op.color); path.setAttribute('stroke-width', '2');
+    if (op.dashed) path.setAttribute('stroke-dasharray', '5,3');
+    path.setAttribute('marker-end', `url(#ah-${a.op})`);
+    path.style.cursor = 'pointer'; path.style.pointerEvents = 'stroke';
+    path.dataset.from = a.from; path.dataset.to = a.to;
+    path.addEventListener('mouseenter', e => showTooltip(e, a));
+    path.addEventListener('mousemove',  e => moveTooltip(e));
+    path.addEventListener('mouseleave', hideTooltip);
+    svg.appendChild(path);
+
+    const mid  = bezierMid(x1, y1, cp1x, cp1y, cp2x, cp2y, x2, y2);
+    const g    = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+    g.style.cursor = 'pointer'; g.style.pointerEvents = 'all';
+    g.dataset.from = a.from; g.dataset.to = a.to;
+    g.addEventListener('mouseenter', e => showTooltip(e, a));
+    g.addEventListener('mousemove',  e => moveTooltip(e));
+    g.addEventListener('mouseleave', hideTooltip);
+
+    const circ = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+    circ.setAttribute('cx', mid.x); circ.setAttribute('cy', mid.y);
+    circ.setAttribute('r', '10.5'); circ.setAttribute('fill', op.color);
+    circ.setAttribute('stroke', 'white'); circ.setAttribute('stroke-width', '2');
+    g.appendChild(circ);
+
+    const txt = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+    txt.setAttribute('x', mid.x); txt.setAttribute('y', mid.y + 4);
+    txt.setAttribute('text-anchor', 'middle'); txt.setAttribute('fill', 'white');
+    txt.setAttribute('font-size', '9.5'); txt.setAttribute('font-weight', '800');
+    txt.setAttribute('font-family', 'system-ui,sans-serif');
+    txt.setAttribute('pointer-events', 'none');
+    txt.textContent = a.num;
+    g.appendChild(txt);
+    svg.appendChild(g);
+
+    // Add op-badge to node endpoints (deduplicated per node per op type)
+    [a.from, a.to].forEach(endId => {
+      if (isStep(endId)) return;
+      if (!nodeOps[endId]) nodeOps[endId] = new Set();
+      if (nodeOps[endId].has(a.op)) return;
+      nodeOps[endId].add(a.op);
+      const nodeEl = document.getElementById('node-' + endId); if (!nodeEl) return;
+      const opsSpan = nodeEl.querySelector('.n-ops'); if (!opsSpan) return;
+      const badge = document.createElement('span');
+      badge.className = 'op-badge';
+      badge.style.background = OPS[a.op].color;
+      badge.title = OPS[a.op].label;
+      badge.textContent = a.op[0];
+      opsSpan.appendChild(badge);
+    });
+  });
+
+  document.querySelectorAll('.step-box').forEach(b =>
+    b.classList.toggle('disabled', !state.steps.has(b.id.replace('step-', '')))
+  );
+
+  ALL_NODES.forEach(n => {
+    const el = document.getElementById('node-' + n.id); if (!el) return;
+    const touched = ARROWS.some(a => arrowVisible(a) && (a.from === n.id || a.to === n.id));
+    el.classList.toggle('active-node', touched);
+    el.classList.toggle('dimmed-node', !touched);
+  });
+
+  document.getElementById('stats-bar').innerHTML =
+    `<strong>${visCount}</strong> di ${ARROWS.length} frecce visibili · ` +
+    `<strong>${state.steps.size}</strong>/${STEPS.length} step attivi · ` +
+    `<strong>${state.ops.size}</strong>/${Object.keys(OPS).length} tipologie operazione`;
+
+  if (state.hovered) updateHover();
+}
+
+// --- Tooltip ---
+function nodeLabel(id) {
+  if (isStep(id)) return STEPS.find(s => s.id === id).label;
+  const n = ALL_NODES.find(n => n.id === id);
+  return n ? n.label : id;
+}
+
+function showTooltip(e, a) {
+  const tt = document.getElementById('tooltip');
+  const op = OPS[a.op];
+  tt.innerHTML =
+    `<div class="tt-header">` +
+      `<span class="tt-badge" style="background:${op.color}">${a.num}</span>` +
+      `<span class="tt-op" style="background:${op.color}">${op.label}</span>` +
+    `</div>` +
+    `<div class="tt-flow">` +
+      `<span class="tt-step-label">${nodeLabel(a.from)}</span>` +
+      `<span class="arr">→</span>` +
+      `<span class="tt-step-label">${nodeLabel(a.to)}</span>` +
+    `</div>` +
+    `<div class="tt-desc">${a.desc}</div>`;
+  tt.classList.add('visible');
+  moveTooltip(e);
+}
+
+function moveTooltip(e) {
+  const tt = document.getElementById('tooltip');
+  let l = e.clientX + 15, t = e.clientY + 15;
+  const r = tt.getBoundingClientRect();
+  if (l + r.width  > window.innerWidth  - 10) l = e.clientX - r.width  - 15;
+  if (t + r.height > window.innerHeight - 10) t = e.clientY - r.height - 15;
+  tt.style.left = Math.max(6, l) + 'px';
+  tt.style.top  = Math.max(6, t) + 'px';
+}
+
+function hideTooltip() { document.getElementById('tooltip').classList.remove('visible'); }
+
+// --- Height ---
+function adjustHeight() {
+  const canvas = document.getElementById('canvas');
+  const h = Math.max(
+    document.getElementById('col-left').offsetHeight,
+    document.getElementById('col-center').offsetHeight,
+    document.getElementById('col-right').offsetHeight
+  );
+  canvas.style.height = (h + 40) + 'px';
+}
+
+// --- Redraw / Init ---
+function redraw() {
+  updateFilterButtons();
+  adjustHeight();
+  drawArrows();
+  applySearch();
+}
+
+function init() {
+  applyMeta();
+  renderFilters();
+  renderColumns();
+  setupSearch();
+  requestAnimationFrame(() => requestAnimationFrame(() => { adjustHeight(); drawArrows(); }));
+  window.addEventListener('resize', () => { adjustHeight(); drawArrows(); });
+}
+
+init();
+</script>
+</body>
+</html>

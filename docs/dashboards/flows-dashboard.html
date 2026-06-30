@@ -1,0 +1,1062 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>The AI Engineer Challenge — Data Flows</title>
+</head>
+<body>
+<!--
+  ============================================================
+  TEMPLATE: templates/dashboard.html
+  Used by the `flows-dashboard` Claude skill.
+  The skill replaces the block between
+       // === DATA INJECTION START ===
+       // === DATA INJECTION END ===
+  with project-specific data, then wraps the result in a
+  <!DOCTYPE html><html><head>...</head><body>...</body></html>
+  shell at generation time.
+
+  Default data below renders the INRETE-RFP reference example
+  so the template is previewable as-is.
+  ============================================================
+-->
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: #f5f6f8; color: #1a1a1a; font-size: 13px;
+  }
+  .header {
+    background: #1a237e; color: white;
+    padding: 14px 20px;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    position: sticky; top: 0; z-index: 100;
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .header h1 { margin: 0; font-size: 16px; font-weight: 600; }
+  .header .subtitle { font-size: 11px; opacity: 0.85; margin-top: 2px; }
+  .panel-toggle {
+    background: rgba(255,255,255,0.15); color: white;
+    border: 1px solid rgba(255,255,255,0.3);
+    padding: 6px 14px; border-radius: 4px; cursor: pointer;
+    font-size: 12px; font-weight: 500;
+  }
+  .panel-toggle:hover { background: rgba(255,255,255,0.25); }
+
+  .filters {
+    background: white; padding: 14px 20px;
+    border-bottom: 1px solid #e0e0e0;
+    position: sticky; top: 50px; z-index: 99;
+    display: grid;
+    grid-template-columns: minmax(420px, 2fr) minmax(300px, 1.4fr) minmax(240px, 1fr);
+    gap: 14px; align-items: stretch;
+  }
+  @media (max-width: 1100px) { .filters { grid-template-columns: 1fr; } }
+
+  .filter-section {
+    background: #f8fafc; border: 1px solid #dde2e8;
+    border-radius: 8px; padding: 8px 12px 10px;
+    display: flex; flex-direction: column; min-width: 0;
+  }
+  .filter-section.search-section { background: #f5f7ff; border-color: #c5cae9; }
+  .section-title {
+    font-size: 10px; font-weight: 700;
+    text-transform: uppercase; letter-spacing: 0.8px;
+    color: #5a6068;
+    display: flex; align-items: center; gap: 6px;
+    margin: 0 0 8px; padding-bottom: 6px;
+    border-bottom: 1px solid #e3e7ec;
+  }
+  .section-title .icon { font-size: 12px; opacity: 0.85; }
+  .section-title .hint {
+    margin-left: auto; font-weight: 400;
+    font-size: 9px; color: #94999f;
+    text-transform: none; letter-spacing: 0;
+  }
+  .section-content {
+    display: flex; flex-wrap: wrap; gap: 6px;
+    align-items: center; flex: 1;
+  }
+  #pipeline-filters, #op-filters { display: contents; }
+  .section-divider {
+    width: 1px; align-self: stretch;
+    background: #d8dde3; margin: 2px 4px;
+  }
+
+  .filter-btn {
+    padding: 4px 10px; border-radius: 14px; border: 1.5px solid;
+    background: white; cursor: pointer; font-size: 11px; font-weight: 500;
+    transition: all 0.15s; user-select: none;
+  }
+  .filter-btn.active { color: white; }
+  .filter-btn:not(.active) { color: #999; border-color: #ccc !important; background: white !important; }
+  .filter-btn:hover { transform: translateY(-1px); box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+  .toggle-all {
+    padding: 3px 9px; border-radius: 4px;
+    border: 1px solid #b8bcc2; background: white;
+    cursor: pointer; font-size: 10px; color: #555; font-weight: 500;
+  }
+  .toggle-all:hover { background: #eef1f5; border-color: #888; }
+
+  .search-input-wrap { position: relative; margin-bottom: 6px; }
+  .search-input {
+    padding: 7px 30px 7px 32px;
+    border: 1px solid #c5cae9; border-radius: 18px;
+    font-size: 11px; width: 100%; outline: none; background: white;
+    transition: border-color 0.15s, box-shadow 0.15s;
+  }
+  .search-input:focus { border-color: #3f51b5; box-shadow: 0 0 0 3px rgba(63,81,181,0.12); }
+  .search-icon {
+    position: absolute; left: 11px; top: 50%; transform: translateY(-50%);
+    width: 14px; height: 14px; opacity: 0.55; pointer-events: none; color: #3f51b5;
+  }
+  .search-clear {
+    position: absolute; right: 8px; top: 50%; transform: translateY(-50%);
+    background: #e0e0e0; border: none; border-radius: 50%;
+    width: 18px; height: 18px; cursor: pointer; font-size: 12px;
+    color: #555; display: none; line-height: 1; padding: 0;
+  }
+  .search-clear.visible { display: inline-flex; align-items: center; justify-content: center; }
+  .search-clear:hover { background: #bdbdbd; color: #000; }
+  .search-count {
+    font-size: 10px; color: #5e6770;
+    display: block; padding: 0 6px; min-height: 12px; margin-bottom: 6px;
+  }
+  .search-count strong { color: #1a237e; }
+  .stats {
+    font-size: 10px; color: #444;
+    background: white; border: 1px solid #dde2e8;
+    padding: 5px 9px; border-radius: 4px;
+    text-align: center; margin-top: auto;
+  }
+  .stats strong { color: #1a237e; }
+
+  .canvas-wrap { position: relative; padding: 24px 20px; overflow: auto; }
+  .canvas { position: relative; width: 1380px; margin: 0 auto; transition: width 0.2s; }
+  .canvas.single-db { width: 820px; }
+  .canvas.single-db .col-right { display: none; }
+
+  .col-title {
+    font-weight: 600; font-size: 13px; padding: 8px 12px;
+    background: #e8eaf6; color: #1a237e;
+    border-radius: 6px 6px 0 0; border: 1px solid #c5cae9;
+  }
+
+  .schema {
+    border: 1.5px solid; border-radius: 6px; margin-bottom: 10px;
+    background: white; transition: all 0.2s;
+  }
+  .schema-header {
+    padding: 6px 10px; font-weight: 600; font-size: 11px;
+    border-radius: 4px 4px 0 0;
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .schema-tables { padding: 2px; }
+  .table-row {
+    padding: 3px 8px; font-size: 10px;
+    font-family: "SF Mono", Monaco, Consolas, monospace;
+    border-bottom: 1px solid #f0f0f0; transition: all 0.2s;
+    background: white; position: relative;
+  }
+  .table-row:last-child { border-bottom: none; }
+  .table-row.touched { background: #fffbe6; font-weight: 600; }
+  .table-row.search-match {
+    background: #ffd54f !important;
+    box-shadow: inset 0 0 0 2px #f57f17;
+    font-weight: 700;
+  }
+  .table-row.search-no-match { opacity: 0.2; }
+  .pipeline-box.search-match { outline: 3px solid #ffd54f !important; outline-offset: 3px; opacity: 1 !important; box-shadow: 0 4px 14px rgba(0,0,0,0.28) !important; }
+  .pipeline-box.search-no-match { opacity: 0.15 !important; }
+  .external-box.search-match { outline: 2.5px solid #f57f17 !important; outline-offset: 2px; opacity: 1 !important; }
+  .external-box.search-no-match { opacity: 0.15 !important; }
+  .table-row .ops { float: right; display: flex; gap: 2px; }
+  .op-badge {
+    display: inline-block; width: 14px; height: 14px;
+    border-radius: 3px; font-size: 8px; font-weight: 700;
+    color: white; text-align: center; line-height: 14px;
+  }
+
+  .pipelines-col { position: absolute; left: 540px; top: 38px; width: 240px; }
+  .pipeline-box {
+    border-radius: 8px; padding: 10px 12px; margin-bottom: 16px;
+    color: white; font-weight: 600; cursor: pointer;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.15);
+    transition: all 0.2s; user-select: none; text-align: center;
+  }
+  .pipeline-box:hover { transform: translateX(2px); box-shadow: 0 4px 10px rgba(0,0,0,0.2); }
+  .pipeline-box.disabled { opacity: 0.3; }
+  .pipeline-box .name { font-size: 14px; }
+  .pipeline-box .desc { font-size: 10px; opacity: 0.9; margin-top: 2px; font-weight: 400; }
+
+  .external-row {
+    position: absolute; top: 0; left: 20px; right: 20px;
+    display: flex; flex-direction: row; flex-wrap: wrap;
+    justify-content: center; align-items: stretch; gap: 10px;
+    padding-bottom: 4px;
+  }
+  .external-box {
+    border-radius: 6px; border: 1.5px solid;
+    padding: 7px 9px; font-size: 11px; text-align: center;
+    flex: 0 1 200px; min-width: 150px; max-width: 240px;
+    display: flex; flex-direction: column; justify-content: center;
+  }
+  .external-box .ext-label { font-weight: 600; }
+  .external-box .ext-sub { font-size: 9px; opacity: 0.85; margin-top: 1px; display: block; }
+
+  .col-left, .col-right { width: 380px; }
+  .col-left { position: absolute; left: 0; top: 0; }
+  .col-right { position: absolute; right: 0; top: 0; }
+
+  #connections-svg {
+    position: absolute; top: 0; left: 0;
+    pointer-events: none; overflow: visible;
+  }
+  .conn-line {
+    fill: none; stroke-width: 1.6;
+    transition: opacity 0.2s, stroke-width 0.2s;
+    pointer-events: stroke; cursor: help;
+  }
+  .conn-line:hover { stroke-width: 3.5; }
+  .conn-line.dimmed { opacity: 0.15; }
+  .conn-line.highlight { stroke-width: 3; }
+
+  .legend-box {
+    background: white; border: 1px solid #ddd; border-radius: 6px;
+    padding: 10px 14px; margin: 0 auto 16px;
+    font-size: 11px; max-width: 1380px;
+  }
+  .legend-box h4 { margin: 0 0 6px 0; font-size: 11px; color: #555; }
+  .legend-items { display: flex; gap: 18px; flex-wrap: wrap; }
+  .legend-item { display: flex; align-items: center; gap: 6px; }
+  .legend-swatch { width: 22px; height: 3px; border-radius: 2px; }
+
+  /* Side Panel */
+  .side-panel {
+    position: fixed; top: 0; right: 0;
+    width: 420px; height: 100vh;
+    background: white;
+    box-shadow: -4px 0 16px rgba(0,0,0,0.15);
+    transform: translateX(100%);
+    transition: transform 0.3s ease;
+    z-index: 200;
+    display: flex; flex-direction: column;
+  }
+  .side-panel.open { transform: translateX(0); }
+  .side-panel-header {
+    padding: 14px 16px; background: #1a237e; color: white;
+    display: flex; justify-content: space-between; align-items: center;
+    flex-shrink: 0;
+  }
+  .side-panel-header h2 { margin: 0; font-size: 14px; }
+  .side-panel-header .sub { font-size: 11px; opacity: 0.8; }
+  .side-panel-close {
+    background: rgba(255,255,255,0.2);
+    border: 1px solid rgba(255,255,255,0.3);
+    color: white; cursor: pointer;
+    width: 28px; height: 28px;
+    border-radius: 4px; font-size: 16px; line-height: 1;
+  }
+  .side-panel-body { flex: 1; overflow-y: auto; padding: 12px 16px; }
+  .flow-group {
+    margin-bottom: 14px;
+    border-left: 3px solid;
+    padding: 6px 0 6px 10px;
+  }
+  .flow-group h3 {
+    margin: 0 0 6px 0; font-size: 12px;
+    text-transform: uppercase; letter-spacing: 0.5px;
+    display: flex; justify-content: space-between; align-items: baseline;
+  }
+  .flow-group h3 .count {
+    font-weight: 400; font-size: 10px; color: #888; text-transform: none;
+  }
+  .flow-item {
+    font-size: 11px; margin-bottom: 4px;
+    padding: 5px 7px; background: #f8f9fa;
+    border-radius: 4px; border-left: 2px solid transparent;
+  }
+  .flow-item .op-tag {
+    display: inline-block; padding: 1px 6px; border-radius: 3px;
+    color: white; font-weight: 700; font-size: 9px;
+    margin-right: 6px; letter-spacing: 0.3px;
+  }
+  .flow-item .schema-name {
+    font-family: "SF Mono", Monaco, Consolas, monospace;
+    color: #1a237e; font-weight: 600;
+  }
+  .flow-item .tables-list {
+    display: block; margin-top: 3px;
+    font-family: "SF Mono", Monaco, Consolas, monospace;
+    font-size: 10px; color: #555; line-height: 1.4;
+  }
+  .flow-item .flow-note {
+    display: block; margin-top: 2px;
+    font-size: 9px; color: #999; font-style: italic;
+  }
+  .empty-state {
+    text-align: center; color: #999;
+    padding: 50px 20px; font-size: 12px;
+  }
+
+  /* Tooltip */
+  #tooltip {
+    position: fixed;
+    background: rgba(20,20,30,0.96); color: white;
+    padding: 10px 12px; border-radius: 6px;
+    font-size: 11px; line-height: 1.5;
+    pointer-events: none; z-index: 300;
+    max-width: 340px;
+    box-shadow: 0 6px 20px rgba(0,0,0,0.3);
+    display: none; backdrop-filter: blur(6px);
+  }
+  #tooltip.visible { display: block; }
+  #tooltip .tt-op {
+    display: inline-block; padding: 2px 7px; border-radius: 3px;
+    font-size: 9px; font-weight: 700; letter-spacing: 0.4px;
+    color: white; margin-bottom: 6px;
+  }
+  #tooltip .tt-flow { font-size: 12px; font-weight: 600; }
+  #tooltip .tt-flow .arrow { color: #aaa; margin: 0 6px; }
+  #tooltip .tt-tables {
+    font-family: "SF Mono", Monaco, Consolas, monospace;
+    font-size: 10px; color: #ccd;
+    margin-top: 6px; padding-top: 6px;
+    border-top: 1px solid rgba(255,255,255,0.15);
+    word-break: break-word;
+  }
+  #tooltip .tt-tables .lbl { color: #888; display: block; margin-bottom: 2px; font-family: inherit; }
+  #tooltip .tt-note { font-size: 10px; color: #ffb74d; margin-top: 4px; font-style: italic; }
+</style>
+
+<div class="header">
+  <div>
+    <h1 id="project-title">Loading…</h1>
+    <div class="subtitle" id="project-subtitle"></div>
+  </div>
+  <button class="panel-toggle" id="panel-toggle-btn" onclick="togglePanel()">📋 Lista flussi attivi</button>
+</div>
+
+<div class="filters">
+  <div class="filter-section">
+    <div class="section-title">
+      <span class="icon">🔄</span> Pipeline
+      <span class="hint" id="pipeline-count-hint"></span>
+    </div>
+    <div class="section-content">
+      <div id="pipeline-filters"></div>
+      <span class="section-divider"></span>
+      <button class="toggle-all" onclick="togglePipelines(true)">Tutte</button>
+      <button class="toggle-all" onclick="togglePipelines(false)">Nessuna</button>
+    </div>
+  </div>
+
+  <div class="filter-section">
+    <div class="section-title">
+      <span class="icon">⚙️</span> Operazioni
+      <span class="hint" id="op-count-hint"></span>
+    </div>
+    <div class="section-content">
+      <div id="op-filters"></div>
+      <span class="section-divider"></span>
+      <button class="toggle-all" onclick="toggleOps(true)">Tutte</button>
+      <button class="toggle-all" onclick="toggleOps(false)">Nessuna</button>
+    </div>
+  </div>
+
+  <div class="filter-section search-section">
+    <div class="section-title">
+      <span class="icon">🔍</span> Ricerca
+    </div>
+    <div class="search-input-wrap">
+      <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+        <circle cx="11" cy="11" r="7"></circle>
+        <line x1="21" y1="21" x2="16.5" y2="16.5"></line>
+      </svg>
+      <input type="text" class="search-input" id="search-input" placeholder="es. clusters, runtasks…" autocomplete="off">
+      <button class="search-clear" id="search-clear" onclick="clearSearch()">×</button>
+    </div>
+    <span class="search-count" id="search-count"></span>
+    <div class="stats" id="stats"></div>
+  </div>
+</div>
+
+<div class="legend-box">
+  <h4>LEGENDA</h4>
+  <div class="legend-items" id="legend-items"></div>
+</div>
+
+<div class="canvas-wrap">
+  <div class="canvas" id="canvas">
+    <svg id="connections-svg"></svg>
+    <div class="col-left" id="col-left"></div>
+    <div class="pipelines-col" id="pipelines-col"></div>
+    <div class="col-right" id="col-right"></div>
+    <div class="external-row" id="external-row"></div>
+  </div>
+</div>
+
+<div class="side-panel" id="side-panel">
+  <div class="side-panel-header">
+    <div>
+      <h2>Flussi attivi</h2>
+      <div class="sub" id="side-panel-sub">—</div>
+    </div>
+    <button class="side-panel-close" onclick="togglePanel()">✕</button>
+  </div>
+  <div class="side-panel-body" id="side-panel-body"></div>
+</div>
+
+<div id="tooltip"></div>
+
+<script>
+// === DATA INJECTION START ===
+const PROJECT = {
+  title: "The AI Engineer Challenge — Data Flows",
+  subtitle: "2 pipeline · 0 DB flows · 4 I/O esterni",
+  leftDbLabel: "",
+  rightDbLabel: ""
+};
+
+const SCHEMAS = {};
+const LEFT_SCHEMAS  = [];
+const RIGHT_SCHEMAS = [];
+
+const PIPELINES = {
+  fastapi: { label: 'FastAPI Backend',   desc: 'Python — gateway HTTP verso Claude',        color: '#6a1b9a' },
+  nextjs:  { label: 'Next.js API Route', desc: 'TypeScript — route serverless verso Claude', color: '#0277bd' }
+};
+
+const OPS = {
+  SELECT:   { color: '#1565C0', label: 'SELECT',   desc: 'lettura',         dashed: true  },
+  INSERT:   { color: '#2e7d32', label: 'INSERT',   desc: 'scrittura',       dashed: false },
+  UPDATE:   { color: '#e65100', label: 'UPDATE',   desc: 'modifica',        dashed: false },
+  CREATE:   { color: '#6a1b9a', label: 'CREATE',   desc: 'init DDL',        dashed: false },
+  EXTERNAL: { color: '#ef6c00', label: 'EXTERNAL', desc: 'sistema esterno', dashed: true  }
+};
+
+const EXTERNAL = {
+  anthropic_api: { label: 'Anthropic / Claude API', subtitle: 'REST API — claude-sonnet-4-6', type: 'rest_api' },
+  vercel:        { label: 'Vercel',                  subtitle: 'Serverless Hosting',            type: 'api_gateway' }
+};
+
+const FLOWS = [
+  { p: 'fastapi', op: 'EXTERNAL', ext: 'anthropic_api', label: 'http_out POST /messages' },
+  { p: 'fastapi', op: 'EXTERNAL', ext: 'vercel',        label: 'deploy — serverless' },
+  { p: 'nextjs',  op: 'EXTERNAL', ext: 'anthropic_api', label: 'http_out POST /messages' },
+  { p: 'nextjs',  op: 'EXTERNAL', ext: 'vercel',        label: 'deploy — serverless' }
+];
+// === DATA INJECTION END ===
+
+// External system styling by type — applied automatically based on EXTERNAL[id].type
+const EXT_TYPE_STYLE = {
+  rest_api:           { color: '#e65100', bg: '#fff3e0' },
+  api_gateway:        { color: '#c2185b', bg: '#fce4ec' },
+  object_storage:     { color: '#1565C0', bg: '#e3f2fd' },
+  secrets:            { color: '#2e7d32', bg: '#e8f5e9' },
+  container_registry: { color: '#6a1b9a', bg: '#f3e5f5' },
+  auth_provider:      { color: '#0277bd', bg: '#e1f5fe' },
+  analytics:          { color: '#827717', bg: '#f9fbe7' },
+  default:            { color: '#5d4037', bg: '#efebe9' }
+};
+
+function extStyle(id) {
+  const e = EXTERNAL[id] || {};
+  return EXT_TYPE_STYLE[e.type] || EXT_TYPE_STYLE.default;
+}
+
+// ============================================================
+// STATE
+// ============================================================
+const state = {
+  pipelines: new Set(Object.keys(PIPELINES)),
+  ops:       new Set(Object.keys(OPS)),
+  hoveredPipeline: null,
+  search: '',
+  panelOpen: false
+};
+
+// ============================================================
+// PROJECT METADATA
+// ============================================================
+function applyProjectMeta() {
+  document.getElementById('project-title').textContent = PROJECT.title || 'Flows Dashboard';
+  document.getElementById('project-subtitle').textContent = PROJECT.subtitle || '';
+  if (typeof document !== 'undefined' && document.title !== undefined) {
+    document.title = PROJECT.title || 'Flows Dashboard';
+  }
+}
+
+// ============================================================
+// FILTERS & LEGEND
+// ============================================================
+function renderFilters() {
+  const pf = document.getElementById('pipeline-filters');
+  pf.innerHTML = '';
+  Object.entries(PIPELINES).forEach(([k, v]) => {
+    const btn = document.createElement('button');
+    btn.className = 'filter-btn active';
+    btn.style.background = v.color;
+    btn.style.borderColor = v.color;
+    btn.textContent = v.label;
+    btn.onclick = () => togglePipeline(k);
+    btn.dataset.pipeline = k;
+    pf.appendChild(btn);
+  });
+  document.getElementById('pipeline-count-hint').textContent =
+    Object.keys(PIPELINES).length + ' disponibili';
+
+  const of = document.getElementById('op-filters');
+  of.innerHTML = '';
+  Object.entries(OPS).forEach(([k, v]) => {
+    const btn = document.createElement('button');
+    btn.className = 'filter-btn active';
+    btn.style.background = v.color;
+    btn.style.borderColor = v.color;
+    btn.textContent = v.label;
+    btn.onclick = () => toggleOp(k);
+    btn.dataset.op = k;
+    of.appendChild(btn);
+  });
+  document.getElementById('op-count-hint').textContent =
+    Object.keys(OPS).length + ' tipologie';
+
+  const lg = document.getElementById('legend-items');
+  lg.innerHTML = '';
+  Object.entries(OPS).forEach(([k, v]) => {
+    const item = document.createElement('div');
+    item.className = 'legend-item';
+    const sw = document.createElement('div');
+    sw.className = 'legend-swatch';
+    sw.style.background = v.color;
+    if (v.dashed) sw.style.background = `repeating-linear-gradient(90deg, ${v.color} 0 4px, transparent 4px 7px)`;
+    item.appendChild(sw);
+    const txt = document.createElement('span');
+    txt.textContent = `${v.label} — ${v.desc}`;
+    item.appendChild(txt);
+    lg.appendChild(item);
+  });
+}
+
+function updateFilterButtons() {
+  document.querySelectorAll('[data-pipeline]').forEach(btn => {
+    btn.classList.toggle('active', state.pipelines.has(btn.dataset.pipeline));
+  });
+  document.querySelectorAll('[data-op]').forEach(btn => {
+    btn.classList.toggle('active', state.ops.has(btn.dataset.op));
+  });
+}
+
+function togglePipeline(k) { if (state.pipelines.has(k)) state.pipelines.delete(k); else state.pipelines.add(k); redraw(); }
+function toggleOp(k)       { if (state.ops.has(k)) state.ops.delete(k); else state.ops.add(k); redraw(); }
+function togglePipelines(on) { state.pipelines = on ? new Set(Object.keys(PIPELINES)) : new Set(); redraw(); }
+function toggleOps(on)       { state.ops       = on ? new Set(Object.keys(OPS))       : new Set(); redraw(); }
+
+// ============================================================
+// LAYOUT
+// ============================================================
+function renderSchemas() {
+  const left  = document.getElementById('col-left');
+  const right = document.getElementById('col-right');
+  const canvas = document.getElementById('canvas');
+
+  const isSingleDb = !RIGHT_SCHEMAS || RIGHT_SCHEMAS.length === 0;
+  canvas.classList.toggle('single-db', isSingleDb);
+
+  left.innerHTML = `<div class="col-title">${PROJECT.leftDbLabel || 'Database'}</div>`;
+  LEFT_SCHEMAS.forEach(k => left.appendChild(renderSchema(k)));
+
+  if (!isSingleDb) {
+    right.innerHTML = `<div class="col-title">${PROJECT.rightDbLabel || 'Database'}</div>`;
+    RIGHT_SCHEMAS.forEach(k => right.appendChild(renderSchema(k)));
+  } else {
+    right.innerHTML = '';
+  }
+}
+
+function renderSchema(key) {
+  const sc = SCHEMAS[key];
+  if (!sc) return document.createElement('div');
+  const div = document.createElement('div');
+  div.className = 'schema';
+  div.style.borderColor = sc.color;
+  div.id = `schema-${cssId(key)}`;
+
+  const header = document.createElement('div');
+  header.className = 'schema-header';
+  header.style.background = sc.bg;
+  header.style.color = sc.color;
+  header.innerHTML = `<span>schema: ${sc.name}</span><span style="font-weight:400;font-size:9px;opacity:0.7">${sc.tables.length} tab.</span>`;
+  div.appendChild(header);
+
+  const tablesDiv = document.createElement('div');
+  tablesDiv.className = 'schema-tables';
+  sc.tables.forEach(t => {
+    const row = document.createElement('div');
+    row.className = 'table-row';
+    row.id = `table-${cssId(key)}-${cssId(t)}`;
+    row.dataset.schema = key;
+    row.dataset.table = t;
+    row.textContent = t;
+    const ops = document.createElement('span');
+    ops.className = 'ops';
+    row.appendChild(ops);
+    tablesDiv.appendChild(row);
+  });
+  div.appendChild(tablesDiv);
+  return div;
+}
+
+function cssId(s) { return String(s).replace(/[^a-zA-Z0-9_-]/g, '_'); }
+
+function renderPipelines() {
+  const col = document.getElementById('pipelines-col');
+  col.innerHTML = '';
+  Object.entries(PIPELINES).forEach(([k, v]) => {
+    const box = document.createElement('div');
+    box.className = 'pipeline-box';
+    box.id = `pipeline-${cssId(k)}`;
+    box.style.background = v.color;
+    box.innerHTML = `<div class="name">${v.label}</div><div class="desc">${v.desc || ''}</div>`;
+    box.onmouseenter = () => { state.hoveredPipeline = k; updateHover(); };
+    box.onmouseleave = () => { state.hoveredPipeline = null; updateHover(); };
+    box.onclick = () => togglePipeline(k);
+    col.appendChild(box);
+  });
+}
+
+function renderExternals() {
+  const ext = document.getElementById('external-row');
+  ext.innerHTML = '';
+  Object.entries(EXTERNAL).forEach(([id, e]) => {
+    const style = extStyle(id);
+    const box = document.createElement('div');
+    box.className = 'external-box';
+    box.id = `ext-${cssId(id)}`;
+    box.style.background = style.bg;
+    box.style.borderColor = style.color;
+    box.style.color = style.color;
+    box.innerHTML =
+      `<span class="ext-label">${e.label}</span>` +
+      (e.subtitle ? `<span class="ext-sub">${e.subtitle}</span>` : '');
+    ext.appendChild(box);
+  });
+}
+
+// ============================================================
+// CONNECTIONS SVG
+// ============================================================
+function getRect(el) {
+  const canvas = document.getElementById('canvas').getBoundingClientRect();
+  const r = el.getBoundingClientRect();
+  return {
+    left: r.left - canvas.left, right: r.right - canvas.left,
+    top:  r.top  - canvas.top,  bottom: r.bottom - canvas.top,
+    cx: (r.left + r.right) / 2 - canvas.left,
+    cy: (r.top  + r.bottom) / 2 - canvas.top,
+    w: r.width, h: r.height
+  };
+}
+
+function flowVisible(f) {
+  return state.pipelines.has(f.p) && state.ops.has(f.op);
+}
+
+function aggregateLines(visibleFlows) {
+  const linesMap = new Map();
+  visibleFlows.forEach(f => {
+    if (f.op === 'EXTERNAL') {
+      const key = `ext|${f.p}|${f.ext}`;
+      const ex = linesMap.get(key) || { type:'ext', p:f.p, ext:f.ext, labels: new Set() };
+      if (f.label) ex.labels.add(f.label);
+      linesMap.set(key, ex);
+    } else {
+      const key = `${f.p}|${f.s}|${f.op}`;
+      const ex = linesMap.get(key) || { type:'sch', p:f.p, s:f.s, op:f.op, tables:new Set(), labels:new Set() };
+      const tables = (f.t === 'all') ? (SCHEMAS[f.s] ? SCHEMAS[f.s].tables : []) : f.t;
+      tables.forEach(t => ex.tables.add(t));
+      if (f.label) ex.labels.add(f.label);
+      linesMap.set(key, ex);
+    }
+  });
+  return linesMap;
+}
+
+function drawConnections() {
+  const svg = document.getElementById('connections-svg');
+  const canvasEl = document.getElementById('canvas');
+  svg.setAttribute('width',  canvasEl.offsetWidth);
+  svg.setAttribute('height', canvasEl.offsetHeight);
+  svg.innerHTML = '';
+
+  document.querySelectorAll('.table-row').forEach(r => {
+    r.classList.remove('touched');
+    const opsSpan = r.querySelector('.ops');
+    if (opsSpan) opsSpan.innerHTML = '';
+  });
+
+  const visibleFlows = FLOWS.filter(flowVisible);
+  const linesMap = aggregateLines(visibleFlows);
+
+  linesMap.forEach(line => {
+    if (line.type === 'ext') {
+      drawExternalLine(svg, line);
+    } else {
+      drawSchemaLine(svg, line);
+      line.tables.forEach(t => {
+        const id = `table-${cssId(line.s)}-${cssId(t)}`;
+        const el = document.getElementById(id);
+        if (el) {
+          el.classList.add('touched');
+          const opsSpan = el.querySelector('.ops');
+          if (opsSpan && !opsSpan.querySelector(`[data-op-badge="${line.op}"][data-pipe="${line.p}"]`)) {
+            const badge = document.createElement('span');
+            badge.className = 'op-badge';
+            badge.dataset.opBadge = line.op;
+            badge.dataset.pipe = line.p;
+            badge.style.background = OPS[line.op].color;
+            badge.title = `${PIPELINES[line.p].label} — ${line.op}`;
+            badge.textContent = line.op[0];
+            opsSpan.appendChild(badge);
+          }
+        }
+      });
+    }
+  });
+
+  document.getElementById('stats').innerHTML =
+    `<strong>${visibleFlows.length}</strong> flussi visibili / ${FLOWS.length} totali · <strong>${linesMap.size}</strong> linee`;
+}
+
+function attachHoverListeners(path, lineData) {
+  path.addEventListener('mouseenter', (e) => showLineTooltip(e, lineData));
+  path.addEventListener('mousemove',  (e) => moveTooltip(e));
+  path.addEventListener('mouseleave', hideTooltip);
+}
+
+function drawSchemaLine(svg, line) {
+  const pipeEl = document.getElementById(`pipeline-${cssId(line.p)}`);
+  const schEl  = document.getElementById(`schema-${cssId(line.s)}`);
+  if (!pipeEl || !schEl) return;
+
+  const sc = SCHEMAS[line.s];
+  const isLeft = sc && LEFT_SCHEMAS.includes(line.s);
+  const pipeR  = getRect(pipeEl);
+  const schR   = getRect(schEl);
+
+  let x1, y1, x2, y2;
+  if (isLeft) {
+    x1 = pipeR.left;  y1 = pipeR.cy;
+    x2 = schR.right;  y2 = schR.top + 14;
+  } else {
+    x1 = pipeR.right; y1 = pipeR.cy;
+    x2 = schR.left;   y2 = schR.top + 14;
+  }
+
+  const op = OPS[line.op];
+  const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  const dx = (x2 - x1) * 0.5;
+  const d = `M ${x1} ${y1} C ${x1 + dx} ${y1}, ${x2 - dx} ${y2}, ${x2} ${y2}`;
+  path.setAttribute('d', d);
+  path.setAttribute('class', 'conn-line');
+  path.setAttribute('stroke', op.color);
+  if (op.dashed) path.setAttribute('stroke-dasharray', '5,3');
+  path.dataset.pipeline = line.p;
+  path.dataset.op = line.op;
+
+  if (state.hoveredPipeline && state.hoveredPipeline !== line.p) path.classList.add('dimmed');
+  else if (state.hoveredPipeline === line.p) path.classList.add('highlight');
+
+  attachHoverListeners(path, line);
+  svg.appendChild(path);
+}
+
+function drawExternalLine(svg, line) {
+  const pipeEl = document.getElementById(`pipeline-${cssId(line.p)}`);
+  const extEl  = document.getElementById(`ext-${cssId(line.ext)}`);
+  if (!pipeEl || !extEl) return;
+
+  const pipeR = getRect(pipeEl);
+  const extR  = getRect(extEl);
+
+  const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  // Externals sit at the top of the canvas, pipelines below.
+  // Line goes from external bottom down to pipeline top.
+  const x1 = extR.cx,  y1 = extR.bottom;
+  const x2 = pipeR.cx, y2 = pipeR.top;
+  const my = (y1 + y2) / 2;
+  const d = `M ${x1} ${y1} C ${x1} ${my}, ${x2} ${my}, ${x2} ${y2}`;
+  path.setAttribute('d', d);
+  path.setAttribute('class', 'conn-line');
+  path.setAttribute('stroke', OPS.EXTERNAL.color);
+  path.setAttribute('stroke-dasharray', '5,3');
+  path.dataset.pipeline = line.p;
+  path.dataset.op = 'EXTERNAL';
+
+  if (state.hoveredPipeline && state.hoveredPipeline !== line.p) path.classList.add('dimmed');
+  else if (state.hoveredPipeline === line.p) path.classList.add('highlight');
+
+  attachHoverListeners(path, line);
+  svg.appendChild(path);
+}
+
+function updateHover() {
+  document.querySelectorAll('.conn-line').forEach(p => {
+    p.classList.remove('dimmed','highlight');
+    if (state.hoveredPipeline) {
+      if (p.dataset.pipeline === state.hoveredPipeline) p.classList.add('highlight');
+      else p.classList.add('dimmed');
+    }
+  });
+  document.querySelectorAll('.pipeline-box').forEach(b => {
+    b.classList.remove('disabled');
+    if (state.hoveredPipeline && b.id !== `pipeline-${cssId(state.hoveredPipeline)}`) b.classList.add('disabled');
+  });
+}
+
+// ============================================================
+// TOOLTIP
+// ============================================================
+function showLineTooltip(e, line) {
+  const tt = document.getElementById('tooltip');
+  let html = '';
+  if (line.type === 'ext') {
+    const op = OPS.EXTERNAL;
+    const e0 = EXTERNAL[line.ext] || { label: line.ext };
+    html += `<div><span class="tt-op" style="background:${op.color}">${op.label}</span></div>`;
+    html += `<div class="tt-flow"><span style="color:${PIPELINES[line.p].color}">${PIPELINES[line.p].label}</span><span class="arrow">←</span><span>${e0.label}</span></div>`;
+    if (line.labels.size) html += `<div class="tt-tables"><span class="lbl">Note:</span>${Array.from(line.labels).join(', ')}</div>`;
+  } else {
+    const op = OPS[line.op];
+    const arrow = (line.op === 'SELECT') ? '←' : '→';
+    html += `<div><span class="tt-op" style="background:${op.color}">${op.label}</span></div>`;
+    html += `<div class="tt-flow"><span style="color:${PIPELINES[line.p].color}">${PIPELINES[line.p].label}</span><span class="arrow">${arrow}</span><span>${line.s}</span></div>`;
+    const tables = Array.from(line.tables).sort();
+    const total = SCHEMAS[line.s] ? SCHEMAS[line.s].tables.length : tables.length;
+    const allFlag = tables.length === total ? ' (tutte)' : '';
+    html += `<div class="tt-tables"><span class="lbl">Tabelle interessate (${tables.length}/${total})${allFlag}:</span>${tables.join(', ')}</div>`;
+    if (line.labels.size) html += `<div class="tt-note">${Array.from(line.labels).join(' · ')}</div>`;
+  }
+  tt.innerHTML = html;
+  tt.classList.add('visible');
+  moveTooltip(e);
+}
+
+function moveTooltip(e) {
+  const tt = document.getElementById('tooltip');
+  const pad = 14;
+  let left = e.clientX + pad;
+  let top  = e.clientY + pad;
+  const rect = tt.getBoundingClientRect();
+  if (left + rect.width  > window.innerWidth - 10)  left = e.clientX - rect.width  - pad;
+  if (top  + rect.height > window.innerHeight - 10) top  = e.clientY - rect.height - pad;
+  tt.style.left = Math.max(8, left) + 'px';
+  tt.style.top  = Math.max(8, top) + 'px';
+}
+
+function hideTooltip() { document.getElementById('tooltip').classList.remove('visible'); }
+
+// ============================================================
+// SEARCH
+// ============================================================
+function setupSearch() {
+  const input = document.getElementById('search-input');
+  input.addEventListener('input', () => {
+    state.search = input.value.trim().toLowerCase();
+    document.getElementById('search-clear').classList.toggle('visible', state.search.length > 0);
+    applySearch();
+  });
+  input.addEventListener('keydown', (e) => { if (e.key === 'Escape') clearSearch(); });
+}
+
+function clearSearch() {
+  document.getElementById('search-input').value = '';
+  document.getElementById('search-clear').classList.remove('visible');
+  state.search = '';
+  applySearch();
+}
+
+function applySearch() {
+  const q = state.search;
+  let matches = 0;
+
+  // Table rows — search schema key + table name
+  document.querySelectorAll('.table-row').forEach(row => {
+    row.classList.remove('search-match', 'search-no-match');
+    if (q) {
+      const text = (row.dataset.schema + ' ' + row.dataset.table).toLowerCase();
+      if (text.includes(q)) { row.classList.add('search-match'); matches++; }
+      else                   { row.classList.add('search-no-match'); }
+    }
+  });
+
+  // Pipeline boxes — search label + desc
+  document.querySelectorAll('.pipeline-box').forEach(box => {
+    const k = box.id.replace('pipeline-', '');
+    const p = PIPELINES[k];
+    box.classList.remove('search-match', 'search-no-match');
+    if (q && p) {
+      const text = (p.label + ' ' + (p.desc || '')).toLowerCase();
+      if (text.includes(q)) { box.classList.add('search-match'); matches++; }
+      else                   { box.classList.add('search-no-match'); }
+    }
+  });
+
+  // External boxes — search label + subtitle
+  Object.entries(EXTERNAL).forEach(([id, ext]) => {
+    const box = document.getElementById(`ext-${cssId(id)}`); if (!box) return;
+    box.classList.remove('search-match', 'search-no-match');
+    if (q) {
+      const text = (ext.label + ' ' + (ext.subtitle || '')).toLowerCase();
+      if (text.includes(q)) { box.classList.add('search-match'); matches++; }
+      else                   { box.classList.add('search-no-match'); }
+    }
+  });
+
+  document.getElementById('search-count').innerHTML = q
+    ? `<strong>${matches}</strong> risultat${matches === 1 ? 'o' : 'i'}`
+    : '';
+}
+
+// ============================================================
+// SIDE PANEL
+// ============================================================
+function togglePanel() {
+  state.panelOpen = !state.panelOpen;
+  document.getElementById('side-panel').classList.toggle('open', state.panelOpen);
+  document.getElementById('panel-toggle-btn').textContent = state.panelOpen
+    ? '✕ Chiudi pannello'
+    : '📋 Lista flussi attivi';
+  if (state.panelOpen) renderSidePanel();
+}
+
+function renderSidePanel() {
+  if (!state.panelOpen) return;
+  const body = document.getElementById('side-panel-body');
+  const sub  = document.getElementById('side-panel-sub');
+  const visibleFlows = FLOWS.filter(flowVisible);
+  const linesMap = aggregateLines(visibleFlows);
+
+  const byPipeline = {};
+  linesMap.forEach(line => {
+    if (!byPipeline[line.p]) byPipeline[line.p] = [];
+    byPipeline[line.p].push(line);
+  });
+
+  const touchedSet = new Set();
+  linesMap.forEach(line => {
+    if (line.type === 'sch') line.tables.forEach(t => touchedSet.add(`${line.s}.${t}`));
+  });
+
+  sub.textContent = `${visibleFlows.length} flussi · ${linesMap.size} linee · ${touchedSet.size} tabelle toccate`;
+
+  if (visibleFlows.length === 0) {
+    body.innerHTML = '<div class="empty-state">Nessun flusso attivo<br><span style="font-size:11px">Attiva almeno una pipeline e un\'operazione</span></div>';
+    return;
+  }
+
+  let html = '';
+  Object.entries(PIPELINES).forEach(([k, v]) => {
+    if (!byPipeline[k]) return;
+    const lines = byPipeline[k];
+    html += `<div class="flow-group" style="border-color:${v.color}">`;
+    html += `<h3 style="color:${v.color}">${v.label}<span class="count">${lines.length} flussi</span></h3>`;
+    const opOrder = ['CREATE','SELECT','INSERT','UPDATE','EXTERNAL'];
+    lines.sort((a,b) => {
+      if (a.type === 'ext' && b.type !== 'ext') return -1;
+      if (b.type === 'ext' && a.type !== 'ext') return 1;
+      if (a.type === 'ext' && b.type === 'ext') return 0;
+      const oa = opOrder.indexOf(a.op), ob = opOrder.indexOf(b.op);
+      if (oa !== ob) return oa - ob;
+      return a.s.localeCompare(b.s);
+    });
+    lines.forEach(line => {
+      if (line.type === 'ext') {
+        const e0 = EXTERNAL[line.ext] || { label: line.ext };
+        html += `<div class="flow-item">`;
+        html += `<span class="op-tag" style="background:${OPS.EXTERNAL.color}">EXT</span>`;
+        html += `<span class="schema-name">← ${e0.label}</span>`;
+        if (line.labels.size) html += `<span class="flow-note">${Array.from(line.labels).join(', ')}</span>`;
+        html += `</div>`;
+      } else {
+        const op = OPS[line.op];
+        const arrow = line.op === 'SELECT' ? '←' : '→';
+        const tables = Array.from(line.tables).sort();
+        const total = SCHEMAS[line.s] ? SCHEMAS[line.s].tables.length : tables.length;
+        const allFlag = tables.length === total ? ' (tutte)' : '';
+        html += `<div class="flow-item">`;
+        html += `<span class="op-tag" style="background:${op.color}">${line.op}</span>`;
+        html += `<span class="schema-name">${arrow} ${line.s}</span>`;
+        html += `<span style="font-size:10px;color:#888;margin-left:6px">${tables.length}/${total} tab${allFlag}</span>`;
+        html += `<span class="tables-list">${tables.join(', ')}</span>`;
+        if (line.labels.size) html += `<span class="flow-note">${Array.from(line.labels).join(' · ')}</span>`;
+        html += `</div>`;
+      }
+    });
+    html += `</div>`;
+  });
+
+  body.innerHTML = html;
+}
+
+// ============================================================
+// MAIN
+// ============================================================
+function redraw() {
+  updateFilterButtons();
+  document.querySelectorAll('.pipeline-box').forEach(b => {
+    const k = b.id.replace('pipeline-','');
+    b.style.opacity = state.pipelines.has(k) ? 1 : 0.3;
+  });
+  drawConnections();
+  applySearch();
+  renderSidePanel();
+}
+
+function init() {
+  applyProjectMeta();
+  renderFilters();
+  renderSchemas();
+  renderPipelines();
+  renderExternals();
+  setupSearch();
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => {
+      adjustCanvasHeight();
+      redraw();
+    });
+  });
+  window.addEventListener('resize', () => { adjustCanvasHeight(); redraw(); });
+}
+
+function adjustCanvasHeight() {
+  const left   = document.getElementById('col-left');
+  const right  = document.getElementById('col-right');
+  const canvas = document.getElementById('canvas');
+  const pcol   = document.getElementById('pipelines-col');
+  const ext    = document.getElementById('external-row');
+
+  // External row sits at the top, distributed horizontally.
+  // Push the schemas and the pipelines column below it.
+  ext.style.top = '0px';
+  const extHeight = ext.offsetHeight;
+  const offset = extHeight > 0 ? extHeight + 20 : 0;
+
+  left.style.top  = offset + 'px';
+  right.style.top = offset + 'px';
+  // Pipelines start ~38px below the schemas top (col-title height + small gap),
+  // so they align with the first schema header rather than its title bar.
+  pcol.style.top  = (offset + 38) + 'px';
+
+  const rH = canvas.classList.contains('single-db') ? 0 : right.offsetHeight;
+  const colsBottom = offset + Math.max(left.offsetHeight, rH, pcol.offsetHeight);
+  canvas.style.height = (colsBottom + 40) + 'px';
+}
+
+init();
+</script>
+
+</body>
+</html>
